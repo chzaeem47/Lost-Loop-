@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -9,20 +8,21 @@ class CustomSearchBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        double width = constraints.maxWidth;
+        final double parentWidth = constraints.maxWidth;
+        final double searchWidth = parentWidth < 350 ? (parentWidth * 0.90) : 330.0;
 
         return SizedBox(
           height: 50,
-          width: 330,
+          width: searchWidth,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              // TextField: uses the original available width
+              // TextField: uses the available search width
               Positioned.fill(
                 child: Center(
                   child: Container(
                     height: 92,
-                    width: width,
+                    width: searchWidth,
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(60),
@@ -47,10 +47,10 @@ class CustomSearchBar extends StatelessWidget {
                           color: Color(0xFF858585),
                         ),
                         contentPadding: EdgeInsets.only(
-                          left: width*0.33,
+                          left: searchWidth * 0.33,
                         ),
                         suffixIcon: Transform.translate(
-                          offset: Offset(18, 0),
+                          offset: const Offset(18, 0),
                           child: Container(
                             width: 78,
                             height: 78,
