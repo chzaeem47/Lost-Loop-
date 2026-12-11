@@ -3,6 +3,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:semes_project/models/listing_model.dart';
+import 'package:semes_project/services/listing_service.dart';
+import 'package:semes_project/services/cloudinary_service.dart';
 
 class CreateListing extends StatefulWidget {
   const CreateListing({super.key});
@@ -27,6 +31,12 @@ class _CreateListingState extends State<CreateListing> {
   static const int maxImages = 2;
   //INITIALLY PICK IMAGE FALSE
   bool isPickingImages = false;
+
+  bool isPublishing = false;
+
+  int uploadedImages = 0;
+
+  String publishingMessage = '';
 
   // Form key
   final GlobalKey<FormState> _formKey =
@@ -78,12 +88,20 @@ class _CreateListingState extends State<CreateListing> {
   }
 
   // FORM VALIDATION
-  void publishListing() {
 
+  Future<void> publishListing() async {
+
+    // Prevent duplicate submissions
+    if (isPublishing || isPickingImages) {
+      return;
+    }
+
+    // Validate form
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
+    // Validate date
     if (selectedDate == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -94,20 +112,162 @@ class _CreateListingState extends State<CreateListing> {
       return;
     }
 
-    // Temporary testing
-    debugPrint('Title: ${titleController.text.trim()}');
-    debugPrint('Type: $selectedType');
-    debugPrint('Category: $selectedCategory');
-    debugPrint('Location: ${locationController.text.trim()}');
-    debugPrint('Description: ${descriptionController.text.trim()}');
-    debugPrint('Date: $selectedDate');
+    // Verify authentication
+    final user = FirebaseAuth.instance.currentUser;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Form validated successfully!'),
-        backgroundColor: Colors.green,
-      ),
-    );
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please sign in first'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    // Capture form values before asynchronous operations
+    final title = titleController.text.trim();
+    final description = descriptionController.text.trim();
+    final location = locationController.text.trim();
+    final category = selectedCategory!;
+    final type = selectedType;
+    final incidentDate = selectedDate!;
+    final images = List<File>.from(selectedImages);
+
+    // Close keyboard
+    FocusScope.of(context).unfocus();
+
+    // Start publishing
+    setState(() {
+      isPublishing = true;
+      uploadedImages = 0;
+      publishingMessage = 'Preparing listing...';
+    });
+
+    try {
+
+      // STEP 1: Upload images
+      List<Map<String, String>> uploadedResults = [];
+
+      if (images.isNotEmpty) {
+
+        setState(() {
+          publishingMessage =
+          'Uploading images: 0/${images.length}';
+        });
+
+        uploadedResults =
+        await CloudinaryService().uploadListingImages(
+
+          images,
+
+          onProgress: (completed, total) {
+
+            if (!mounted) return;
+
+            setState(() {
+              uploadedImages = completed;
+
+              publishingMessage =
+              'Uploading images: $completed/$total';
+            });
+          },
+        );
+      }
+
+      if (!mounted) return;
+
+      // STEP 2: Extract image URLs
+      final List<String> imageUrls = uploadedResults
+          .map((image) => image['secure_url']!)
+          .toList();
+
+      // STEP 3: Extract image public IDs
+      final List<String> imagePublicIds = uploadedResults
+          .map((image) => image['public_id']!)
+          .toList();
+
+      // STEP 4: Generate search keywords
+      final List<String> keywords =
+      generateSearchKeywords(
+        title,
+        category,
+        description,
+        location,
+      );
+
+      // STEP 5: Construct listing model
+      final ListingModel listing = ListingModel(
+        id: '',
+        ownerId: user.uid,
+        title: title,
+        description: description,
+        type: type,
+        category: category,
+        location: location,
+        incidentDate: incidentDate,
+        imageUrls: imageUrls,
+        imagePublicIds: imagePublicIds,
+        status: 'active',
+        searchKeywords: keywords,
+      );
+
+      setState(() {
+        publishingMessage = 'Saving listing...';
+      });
+
+      // STEP 6: Save listing to Firestore
+      final String listingId =
+      await ListingService().createListing(listing);
+
+      debugPrint('LISTING CREATED: $listingId');
+
+      if (!mounted) return;
+
+      // STEP 7: Show success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Listing published successfully!',
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      setState(() {
+        isPublishing = false;
+      });
+
+      // Return to previous screen
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      Navigator.pop(context, true);
+
+    } catch (e) {
+
+      debugPrint('PUBLISH LISTING ERROR: $e');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Unable to publish listing. Please try again.',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+
+    } finally {
+
+      if (mounted) {
+        setState(() {
+          isPublishing = false;
+          uploadedImages = 0;
+          publishingMessage = '';
+        });
+      }
+    }
   }
 
   // REUSABLE FIELD LABEL
@@ -229,6 +389,95 @@ class _CreateListingState extends State<CreateListing> {
     );
   }
 
+  //PUBLISH ITEMS PROGRESSING
+  Widget buildPublishingOverlay() {
+
+    return Positioned.fill(
+
+      child: Container(
+        color: Colors.black54,
+
+        child: Center(
+
+          child: Container(
+            width: 280,
+            padding: const EdgeInsets.all(25),
+
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+            ),
+
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+
+              children: [
+
+                const CircularProgressIndicator(
+                  color: secondaryColor,
+                ),
+
+                const SizedBox(height: 20),
+
+                Text(
+                  'Publishing Listing',
+
+                  style: GoogleFonts.tinos(
+                    fontSize: 23,
+                    fontWeight: FontWeight.bold,
+                    color: primaryColor,
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                Text(
+                  publishingMessage,
+                  textAlign: TextAlign.center,
+
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey,
+                  ),
+                ),
+
+                if (selectedImages.isNotEmpty) ...[
+
+                  const SizedBox(height: 20),
+
+                  LinearProgressIndicator(
+                    value: uploadedImages /
+                        selectedImages.length,
+
+                    color: secondaryColor,
+                    backgroundColor: Colors.grey.shade200,
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  Text(
+                    '$uploadedImages/'
+                        '${selectedImages.length} images uploaded',
+                  ),
+                ],
+
+                const SizedBox(height: 15),
+
+                const Text(
+                  'Please wait...',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   //CROP IMAGE FUNCTION
   Future<File?> cropListingImage(String imagePath) async {
 
@@ -315,7 +564,7 @@ class _CreateListingState extends State<CreateListing> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'You can add a maximum of 3 images',
+              'You can add a maximum of $maxImages images',
             ),
           ),
         );
@@ -652,7 +901,7 @@ class _CreateListingState extends State<CreateListing> {
         const SizedBox(height: 10),
 
         const Text(
-          'You can upload up to 3 photos',
+          'You can upload up to $maxImages photos',
           style: TextStyle(
             color: Colors.grey,
             fontSize: 12,
@@ -662,245 +911,290 @@ class _CreateListingState extends State<CreateListing> {
     );
   }
 
+  //GENERATE SEARCH KEYWORDS FOR LISTING ITEMS
+  List<String> generateSearchKeywords(
+      String title,
+      String category,
+      String description,
+      String location,
+      ) {
+
+    final String combinedText =
+    '$title $category $description $location'
+        .toLowerCase();
+
+    final List<String> words = combinedText
+        .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
+        .where((word) => word.isNotEmpty)
+        .toList();
+
+    return words.toSet().take(100).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
 
     final bool isLost = selectedType == 'lost';
 
-    return Scaffold(
-      backgroundColor: Colors.white,
+    return PopScope(
+      canPop: !isPublishing,
+      child: Scaffold(
+        backgroundColor: Colors.white,
 
-      appBar: AppBar(
-        backgroundColor: primaryColor,
-        foregroundColor: Colors.white,
-        centerTitle: true,
-        elevation: 0,
+        appBar: AppBar(
+          automaticallyImplyLeading: !isPublishing,
+          backgroundColor: primaryColor,
+          foregroundColor: Colors.white,
+          centerTitle: true,
+          elevation: 0,
 
-        title: Text(
-          'Create Listing',
-          style: GoogleFonts.tinos(
-            fontSize: 25,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-
-          child: Form(
-            key: _formKey,
-
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-
-              children: [
-
-                // REPORT TYPE
-                fieldLabel('What would you like to report?'),
-
-                Row(
-                  children: [
-                    typeButton(
-                      'lost',
-                      'Lost Item',
-                      Icons.search,
-                    ),
-
-                    const SizedBox(width: 12),
-
-                    typeButton(
-                      'found',
-                      'Found Item',
-                      Icons.inventory_2_outlined,
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 25),
-
-                // IMAGE SECTION
-                buildImageSection(),
-
-                const SizedBox(height: 25),
-
-                // ITEM NAME
-                fieldLabel('Item Name'),
-
-                TextFormField(
-                  controller: titleController,
-                  maxLength: 100,
-
-                  decoration: fieldDecoration(
-                    'e.g. Black Backpack',
-                    Icons.inventory_2_outlined,
-                  ),
-
-                  validator: (value) {
-                    if (value == null ||
-                        value.trim().isEmpty) {
-                      return 'Please enter the item name';
-                    }
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 15),
-
-                // CATEGORY
-                fieldLabel('Category'),
-
-                DropdownButtonFormField<String>(
-                  initialValue: selectedCategory,
-                  isExpanded: true,
-
-                  decoration: fieldDecoration(
-                    'Select category',
-                    Icons.category_outlined,
-                  ),
-
-                  items: categories.map((category) {
-                    return DropdownMenuItem<String>(
-                      value: category,
-                      child: Text(category),
-                    );
-                  }).toList(),
-
-                  onChanged: (value) {
-                    setState(() {
-                      selectedCategory = value;
-                    });
-                  },
-
-                  validator: (value) {
-                    if (value == null) {
-                      return 'Please select a category';
-                    }
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 20),
-
-                // LOCATION
-                fieldLabel(
-                  isLost ? 'Lost Location' : 'Found Location',
-                ),
-
-                TextFormField(
-                  controller: locationController,
-                  maxLength: 150,
-
-                  decoration: fieldDecoration(
-                    isLost
-                        ? 'Where did you lose the item?'
-                        : 'Where did you find the item?',
-                    Icons.location_on_outlined,
-                  ),
-
-                  validator: (value) {
-                    if (value == null ||
-                        value.trim().isEmpty) {
-                      return 'Please enter the location';
-                    }
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 15),
-
-                // INCIDENT DATE
-                fieldLabel(
-                  isLost ? 'Date Lost' : 'Date Found',
-                ),
-
-                InkWell(
-                  onTap: selectDate,
-                  borderRadius: BorderRadius.circular(12),
-
-                  child: InputDecorator(
-                    decoration: fieldDecoration(
-                      'Select date',
-                      Icons.calendar_month_outlined,
-                    ),
-
-                    child: Text(
-                      selectedDate == null
-                          ? 'Select date'
-                          : '${selectedDate!.day}/'
-                          '${selectedDate!.month}/'
-                          '${selectedDate!.year}',
-
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: selectedDate == null
-                            ? Colors.grey
-                            : Colors.black,
-                      ),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // DESCRIPTION
-                fieldLabel('Description'),
-
-                TextFormField(
-                  controller: descriptionController,
-                  maxLines: 5,
-                  maxLength: 1000,
-
-                  decoration: fieldDecoration(
-                    isLost
-                        ? 'Describe your missing item...'
-                        : 'Describe the item you found...',
-                    Icons.description_outlined,
-                  ),
-
-                  validator: (value) {
-                    if (value == null ||
-                        value.trim().isEmpty) {
-                      return 'Please enter a description';
-                    }
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 20),
-
-                // PUBLISH BUTTON
-                SizedBox(
-                  width: double.infinity,
-                  height: 55,
-
-                  child: ElevatedButton(
-                    onPressed: isPickingImages ? null : publishListing,
-
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryColor,
-                      foregroundColor: Colors.white,
-
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                    ),
-
-                    child: Text(
-                      'Publish Listing',
-                      style: GoogleFonts.tinos(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-              ],
+          title: Text(
+            'Create Listing',
+            style: GoogleFonts.tinos(
+              fontSize: 25,
+              fontWeight: FontWeight.bold,
             ),
           ),
+        ),
+
+        body: Stack(
+          children: [
+            SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+
+                child: Form(
+                  key: _formKey,
+
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+
+                    children: [
+
+                      // REPORT TYPE
+                      fieldLabel('What would you like to report?'),
+
+                      Row(
+                        children: [
+                          typeButton(
+                            'lost',
+                            'Lost Item',
+                            Icons.search,
+                          ),
+
+                          const SizedBox(width: 12),
+
+                          typeButton(
+                            'found',
+                            'Found Item',
+                            Icons.inventory_2_outlined,
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 25),
+
+                      // IMAGE SECTION
+                      buildImageSection(),
+
+                      const SizedBox(height: 25),
+
+                      // ITEM NAME
+                      fieldLabel('Item Name'),
+
+                      TextFormField(
+                        controller: titleController,
+                        maxLength: 100,
+
+                        decoration: fieldDecoration(
+                          'e.g. Black Backpack',
+                          Icons.inventory_2_outlined,
+                        ),
+
+                        validator: (value) {
+                          if (value == null ||
+                              value.trim().isEmpty) {
+                            return 'Please enter the item name';
+                          }
+                          return null;
+                        },
+                      ),
+
+                      const SizedBox(height: 15),
+
+                      // CATEGORY
+                      fieldLabel('Category'),
+
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedCategory,
+                        isExpanded: true,
+
+                        decoration: fieldDecoration(
+                          'Select category',
+                          Icons.category_outlined,
+                        ),
+
+                        items: categories.map((category) {
+                          return DropdownMenuItem<String>(
+                            value: category,
+                            child: Text(category),
+                          );
+                        }).toList(),
+
+                        onChanged: (value) {
+                          setState(() {
+                            selectedCategory = value;
+                          });
+                        },
+
+                        validator: (value) {
+                          if (value == null) {
+                            return 'Please select a category';
+                          }
+                          return null;
+                        },
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // LOCATION
+                      fieldLabel(
+                        isLost ? 'Lost Location' : 'Found Location',
+                      ),
+
+                      TextFormField(
+                        controller: locationController,
+                        maxLength: 150,
+
+                        decoration: fieldDecoration(
+                          isLost
+                              ? 'Where did you lose the item?'
+                              : 'Where did you find the item?',
+                          Icons.location_on_outlined,
+                        ),
+
+                        validator: (value) {
+                          if (value == null ||
+                              value.trim().isEmpty) {
+                            return 'Please enter the location';
+                          }
+                          return null;
+                        },
+                      ),
+
+                      const SizedBox(height: 15),
+
+                      // INCIDENT DATE
+                      fieldLabel(
+                        isLost ? 'Date Lost' : 'Date Found',
+                      ),
+
+                      InkWell(
+                        onTap: selectDate,
+                        borderRadius: BorderRadius.circular(12),
+
+                        child: InputDecorator(
+                          decoration: fieldDecoration(
+                            'Select date',
+                            Icons.calendar_month_outlined,
+                          ),
+
+                          child: Text(
+                            selectedDate == null
+                                ? 'Select date'
+                                : '${selectedDate!.day}/'
+                                '${selectedDate!.month}/'
+                                '${selectedDate!.year}',
+
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: selectedDate == null
+                                  ? Colors.grey
+                                  : Colors.black,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // DESCRIPTION
+                      fieldLabel('Description'),
+
+                      TextFormField(
+                        controller: descriptionController,
+                        maxLines: 5,
+                        maxLength: 1000,
+
+                        decoration: fieldDecoration(
+                          isLost
+                              ? 'Describe your missing item...'
+                              : 'Describe the item you found...',
+                          Icons.description_outlined,
+                        ),
+
+                        validator: (value) {
+                          if (value == null ||
+                              value.trim().isEmpty) {
+                            return 'Please enter a description';
+                          }
+                          return null;
+                        },
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // PUBLISH BUTTON
+                      SizedBox(
+                        width: double.infinity,
+                        height: 55,
+
+                        child: ElevatedButton(
+                          onPressed: isPublishing || isPickingImages
+                              ? null
+                              : publishListing,
+
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: primaryColor,
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor: primaryColor.withValues(
+                              alpha: 0.6,
+                            ),
+
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                          ),
+
+                          child: isPublishing
+
+                              ? const SizedBox(
+                            width: 25,
+                            height: 25,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 3,
+                            ),
+                          )
+                              : Text('Publish Listing', style: GoogleFonts.tinos(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (isPublishing) ...[
+              const ModalBarrier(dismissible: false, color: Colors.transparent),
+              buildPublishingOverlay(),
+            ],
+          ],
         ),
       ),
     );
