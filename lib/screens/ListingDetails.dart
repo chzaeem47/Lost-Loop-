@@ -1,5 +1,7 @@
-
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:semes_project/services/listing_service.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:semes_project/models/listing_model.dart';
@@ -24,6 +26,40 @@ class _ListingDetailsState extends State<ListingDetails> {
   static const Color secondaryColor = Color(0xFF143DF4);
 
   int currentImageIndex = 0;
+  List<String> galleryImages = const [];
+  late Stream<ListingModel?> listingStream;
+
+  @override
+  void initState() {
+    super.initState();
+    listingStream = ListingService().watchListingById(widget.listing.id);
+  }
+
+  void retryLoading() {
+    setState(() {
+      listingStream = ListingService().watchListingById(widget.listing.id);
+    });
+  }
+
+  Widget buildUnavailable(String message, {bool retry = false}) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.info_outline, size: 60, color: Colors.grey),
+            const SizedBox(height: 16),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            if (retry)
+              ElevatedButton(onPressed: retryLoading, child: const Text('Try Again')),
+            TextButton(onPressed: () => Navigator.maybePop(context), child: const Text('Go Back')),
+          ],
+        ),
+      ),
+    );
+  }
 
   // IMAGE PLACEHOLDER
   Widget buildImagePlaceholder() {
@@ -105,9 +141,14 @@ class _ListingDetailsState extends State<ListingDetails> {
   }
 
   // IMAGE GALLERY
-  Widget buildImageGallery() {
+  Widget buildImageGallery(ListingModel listing) {
 
-    final images = widget.listing.imageUrls;
+    final images = listing.imageUrls;
+    // Reset the gallery only when the actual image list changes.
+    if (!listEquals(galleryImages, images)) {
+      galleryImages = List<String>.of(images);
+      currentImageIndex = 0;
+    }
 
     if (images.isEmpty) {
 
@@ -134,10 +175,12 @@ class _ListingDetailsState extends State<ListingDetails> {
               children: [
 
                 PageView.builder(
+                  key: ValueKey(galleryImages),
 
                   itemCount: images.length,
 
                   onPageChanged: (index) {
+                    if (!mounted || !listEquals(galleryImages, images)) return;
 
                     setState(() {
                       currentImageIndex = index;
@@ -228,11 +271,11 @@ class _ListingDetailsState extends State<ListingDetails> {
   }
 
   // LOST / FOUND STATUS
-  Widget buildStatusBadge() {
+  Widget buildStatusBadge(ListingModel listing) {
 
-    final bool isLost = widget.listing.type == 'lost';
+    final bool isLost = listing.type == 'lost';
     final bool isResolved =
-        widget.listing.status == 'resolved';
+        listing.status == 'resolved';
 
     final Color color = isResolved
         ? Colors.green
@@ -361,16 +404,16 @@ class _ListingDetailsState extends State<ListingDetails> {
   }
 
   // CONTACT BUTTON
-  Widget buildContactButton() {
+  Widget buildContactButton(ListingModel listing) {
 
     final currentUserId =
         FirebaseAuth.instance.currentUser?.uid;
 
     final bool isOwner =
-        currentUserId == widget.listing.ownerId;
+        currentUserId == listing.ownerId;
 
     final bool isResolved =
-        widget.listing.status == 'resolved';
+        listing.status == 'resolved';
 
     if (isOwner || isResolved) {
 
@@ -444,10 +487,6 @@ class _ListingDetailsState extends State<ListingDetails> {
   @override
   Widget build(BuildContext context) {
 
-    final listing = widget.listing;
-
-    final bool isLost = listing.type == 'lost';
-
     return Scaffold(
       backgroundColor: Colors.white,
 
@@ -469,95 +508,116 @@ class _ListingDetailsState extends State<ListingDetails> {
 
       body: SafeArea(
 
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+        child: StreamBuilder<ListingModel?>(
+          stream: listingStream,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              final error = snapshot.error;
+              debugPrint('LISTING DETAILS ERROR: $error');
+              if (error is FirebaseException && error.code == 'permission-denied') {
+                return buildUnavailable('This listing is no longer accessible.', retry: true);
+              }
+              return buildUnavailable('Unable to load this listing.', retry: true);
+            }
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator(color: secondaryColor));
+            }
+            final listing = snapshot.data;
+            if (listing == null) {
+              return buildUnavailable('This listing is no longer available.');
+            }
+            final bool isLost = listing.type == 'lost';
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
 
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
 
-            children: [
+                children: [
 
-              buildImageGallery(),
+                  buildImageGallery(listing),
 
-              const SizedBox(height: 20),
+                  const SizedBox(height: 20),
 
-              buildStatusBadge(),
+                  buildStatusBadge(listing),
 
-              const SizedBox(height: 12),
+                  const SizedBox(height: 12),
 
-              // ITEM TITLE
-              Text(
-                listing.title,
+                  // ITEM TITLE
+                  Text(
+                    listing.title,
 
-                style: GoogleFonts.tinos(
-                  color: primaryColor,
-                  fontSize: 30,
-                  fontWeight: FontWeight.bold,
-                ),
+                    style: GoogleFonts.tinos(
+                      color: primaryColor,
+                      fontSize: 30,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  const SizedBox(height: 25),
+
+                  buildDetailRow(
+                    Icons.category_outlined,
+                    'Category',
+                    listing.category,
+                  ),
+
+                  buildDetailRow(
+                    Icons.location_on_outlined,
+                    isLost ? 'Lost Location' : 'Found Location',
+                    listing.location,
+                  ),
+
+                  buildDetailRow(
+                    Icons.calendar_month_outlined,
+                    isLost ? 'Date Lost' : 'Date Found',
+                    formatDate(listing.incidentDate),
+                  ),
+
+                  if (listing.createdAt != null)
+
+                    buildDetailRow(
+                      Icons.access_time,
+                      'Posted On',
+                      formatDate(listing.createdAt!),
+                    ),
+
+                  const Divider(),
+
+                  const SizedBox(height: 15),
+
+                  // DESCRIPTION
+                  Text(
+                    'Description',
+
+                    style: GoogleFonts.tinos(
+                      color: primaryColor,
+                      fontSize: 23,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  Text(
+                    listing.description,
+
+                    style: GoogleFonts.tinos(
+                      color: Colors.black87,
+                      fontSize: 17,
+                      height: 1.5,
+                    ),
+                  ),
+
+                  const SizedBox(height: 30),
+
+                  buildContactButton(listing),
+
+                  const SizedBox(height: 15),
+                ],
               ),
-
-              const SizedBox(height: 25),
-
-              buildDetailRow(
-                Icons.category_outlined,
-                'Category',
-                listing.category,
-              ),
-
-              buildDetailRow(
-                Icons.location_on_outlined,
-                isLost ? 'Lost Location' : 'Found Location',
-                listing.location,
-              ),
-
-              buildDetailRow(
-                Icons.calendar_month_outlined,
-                isLost ? 'Date Lost' : 'Date Found',
-                formatDate(listing.incidentDate),
-              ),
-
-              if (listing.createdAt != null)
-
-                buildDetailRow(
-                  Icons.access_time,
-                  'Posted On',
-                  formatDate(listing.createdAt!),
-                ),
-
-              const Divider(),
-
-              const SizedBox(height: 15),
-
-              // DESCRIPTION
-              Text(
-                'Description',
-
-                style: GoogleFonts.tinos(
-                  color: primaryColor,
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              const SizedBox(height: 10),
-
-              Text(
-                listing.description,
-
-                style: GoogleFonts.tinos(
-                  color: Colors.black87,
-                  fontSize: 17,
-                  height: 1.5,
-                ),
-              ),
-
-              const SizedBox(height: 30),
-
-              buildContactButton(),
-
-              const SizedBox(height: 15),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

@@ -396,5 +396,30 @@ class ListingService {
   }
 
 
+  Stream<ListingModel?> watchListingById(
+      String listingId,
+      ) {
+
+    if (listingId.trim().isEmpty) {
+      return Stream.error(
+        ArgumentError('Invalid listing ID'),
+      );
+    }
+
+    return _listings
+        .doc(listingId)
+        .snapshots()
+        .map((document) {
+
+      if (!document.exists) {
+        return null;
+      }
+
+      return ListingModel.fromFirestore(document);
+
+    });
+  }
+
+
 
 }
