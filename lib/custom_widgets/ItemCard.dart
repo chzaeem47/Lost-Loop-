@@ -92,21 +92,7 @@ class ItemCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    child: _isNetworkImage
-                        ? Image.network(
-                            imagePath,
-                            width: double.infinity,
-                            height: double.infinity,
-                            fit: BoxFit.cover,
-                            errorBuilder: (c, e, s) => _buildImageError(),
-                          )
-                        : Image.asset(
-                            imagePath,
-                            width: double.infinity,
-                            height: double.infinity,
-                            fit: BoxFit.cover,
-                            errorBuilder: (c, e, s) => _buildImageError(),
-                          ),
+                    child: buildItemImage(),
                   ),
                 ),
               ),
@@ -307,6 +293,31 @@ class ItemCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  // Display a placeholder when a listing has no photo.
+  Widget buildItemImage() {
+    if (imagePath.trim().isEmpty) {
+      return _buildImageError();
+    }
+
+    if (_isNetworkImage) {
+      return Image.network(
+        imagePath,
+        width: double.infinity,
+        height: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (c, e, s) => _buildImageError(),
+      );
+    }
+
+    return Image.asset(
+      imagePath,
+      width: double.infinity,
+      height: double.infinity,
+      fit: BoxFit.cover,
+      errorBuilder: (c, e, s) => _buildImageError(),
     );
   }
 

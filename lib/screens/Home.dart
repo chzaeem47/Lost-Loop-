@@ -8,52 +8,162 @@ import 'package:semes_project/bottomNavigation/bottom_navigation.dart';
 import 'package:semes_project/custom_widgets/ActionCard.dart';
 import 'package:semes_project/custom_widgets/ItemCard.dart';
 import 'package:semes_project/custom_widgets/SearchBar.dart';
+import 'package:semes_project/models/listing_model.dart';
+import 'package:semes_project/services/listing_service.dart';
 
-class Home extends StatelessWidget {
+class Home extends StatefulWidget {
   const Home({super.key});
 
-  static const List<Map<String, dynamic>> mockLatestListings = [
-    {
-      'title': 'Sunglasses',
-      'subtitle': 'Black frame sunglasses.',
-      'color': 'Black',
-      'location': 'Science Block,\nCOMSATS Sahiwal',
-      'date': 'Sep 27, 2025',
-      'imagePath': 'https://images.unsplash.com/photo-1572635196237-14b3f281503f?auto=format&fit=crop&w=400&q=80',
-      'status': 'Found',
-      'isLost': false,
-    },
-    {
-      'title': 'Backpack',
-      'subtitle': 'SwissGear black waterproof backpack.',
-      'color': 'Black',
-      'location': 'Library Building, 2nd Floor',
-      'date': 'Sep 28, 2025',
-      'imagePath': 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=400&q=80',
-      'status': 'Missing',
-      'isLost': true,
-    },
-    {
-      'title': 'Wireless Earbuds',
-      'subtitle': 'White AirPods Pro charging case.',
-      'color': 'White',
-      'location': 'Computer Lab 3, Block A',
-      'date': 'Sep 26, 2025',
-      'imagePath': 'https://images.unsplash.com/photo-1606220588913-b3aacb4d2f46?auto=format&fit=crop&w=400&q=80',
-      'status': 'Found',
-      'isLost': false,
-    },
-    {
-      'title': 'HydroFlask Bottle',
-      'subtitle': 'Metallic blue water bottle with stickers.',
-      'color': 'Blue',
-      'location': 'Student Cafeteria Main Hall',
-      'date': 'Sep 25, 2025',
-      'imagePath': 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=400&q=80',
-      'status': 'Missing',
-      'isLost': true,
-    },
-  ];
+  @override
+  State<Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<Home> {
+
+  final ListingService listingService = ListingService();
+
+  late final Stream<List<ListingModel>> listingsStream;
+
+
+  Widget buildLatestListings() {
+
+    return StreamBuilder<List<ListingModel>>(
+
+      stream: listingsStream,
+
+      builder: (context, snapshot) {
+
+        // LOADING STATE
+        if (snapshot.connectionState ==
+            ConnectionState.waiting) {
+
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(30),
+              child: CircularProgressIndicator(
+                color: Color(0xFF143DF4),
+              ),
+            ),
+          );
+        }
+
+        // ERROR STATE
+        if (snapshot.hasError) {
+
+          debugPrint(
+            'LISTINGS ERROR: ${snapshot.error}',
+          );
+
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(20),
+              child: Text(
+                'Unable to load listings.',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          );
+        }
+
+        final listings = snapshot.data ?? [];
+
+        // EMPTY STATE
+        if (listings.isEmpty) {
+
+          return const Padding(
+            padding: EdgeInsets.all(30),
+
+            child: Center(
+              child: Column(
+                children: [
+
+                  Icon(
+                    Icons.inventory_2_outlined,
+                    size: 55,
+                    color: Colors.grey,
+                  ),
+
+                  SizedBox(height: 12),
+
+                  Text(
+                    'No listings yet',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  SizedBox(height: 6),
+
+                  Text(
+                    'Be the first to report a lost or found item.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        // DISPLAY REAL LISTINGS
+        return ListView.separated(
+
+          shrinkWrap: true,
+
+          physics: const NeverScrollableScrollPhysics(),
+
+          itemCount: listings.length,
+
+          separatorBuilder: (context, index) =>
+          const SizedBox(height: 14),
+
+          itemBuilder: (context, index) {
+
+            final listing = listings[index];
+
+            final bool isLost = listing.type == 'lost';
+
+            return ItemCard(
+
+              key: ValueKey(listing.id),
+
+              title: listing.title,
+
+              subtitle: listing.description,
+
+              location: listing.location,
+
+              date: '${listing.incidentDate.day}/'
+                  '${listing.incidentDate.month}/'
+                  '${listing.incidentDate.year}',
+
+              imagePath: listing.imageUrls.isNotEmpty
+                  ? listing.imageUrls.first
+                  : '',
+
+              status: isLost ? 'Missing' : 'Found',
+
+              isLost: isLost,
+
+              onTap: () {},
+
+              onSaveTap: () {},
+
+              onMessageTap: () {},
+            );
+          },
+        );
+      },
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    listingsStream = listingService.getAllListings();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,8 +208,8 @@ class Home extends StatelessWidget {
                         Text(
                           "Hi $firstName",
                           style: GoogleFonts.fugazOne(
-                            color: const Color(0xff07076C),
-                            fontSize: 34
+                              color: const Color(0xff07076C),
+                              fontSize: 34
                           ),
                         ),
                         Transform.translate(
@@ -107,10 +217,10 @@ class Home extends StatelessWidget {
                           child: Text(
                             "lets find what are you looking for",
                             style: GoogleFonts.tinos(
-                              color: const Color(0xff143DF4),
-                              fontSize: 16,
-                              fontStyle: FontStyle.italic,
-                              fontWeight: FontWeight.w600
+                                color: const Color(0xff143DF4),
+                                fontSize: 16,
+                                fontStyle: FontStyle.italic,
+                                fontWeight: FontWeight.w600
                             ),
                           ),
                         ),
@@ -247,31 +357,10 @@ class Home extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            // Item Cards Grid (Adaptive Columns: 2 cols on small screens, 3 cols on larger screens)
-            // Item Cards Vertical ListView
+            // Real-time listings from Firestore
             Padding(
               padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-              child: ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: mockLatestListings.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 14),
-                itemBuilder: (context, index) {
-                  final item = mockLatestListings[index];
-                  return ItemCard(
-                    title: item['title'] as String,
-                    subtitle: item['subtitle'] as String? ?? item['color'] as String,
-                    location: item['location'] as String,
-                    date: item['date'] as String,
-                    imagePath: item['imagePath'] as String,
-                    status: item['status'] as String?,
-                    isLost: item['isLost'] as bool? ?? false,
-                    onTap: () {},
-                    onSaveTap: () {},
-                    onMessageTap: () {},
-                  );
-                },
-              ),
+              child: buildLatestListings(),
             ),
 
             const SizedBox(height: 24),
