@@ -36,12 +36,12 @@ class _MyListingsState extends State<MyListings> {
       listingsStream = listingService.getMyListings();
     });
   }
-  final Set<String> deletingListingIds = {};
+  final Set<String> busyListingIds = {};
 
   Future<void> deleteListing(ListingModel listing) async {
 
     // Prevent duplicate deletion requests
-    if (deletingListingIds.contains(listing.id)) {
+    if (busyListingIds.contains(listing.id)) {
       return;
     }
 
@@ -94,13 +94,13 @@ class _MyListingsState extends State<MyListings> {
     // Stop if user cancelled
     if (!mounted || confirmed != true) return;
 
-    if (deletingListingIds.contains(listing.id)) {
+    if (busyListingIds.contains(listing.id)) {
       return;
     }
 
     // Start loading
     setState(() {
-      deletingListingIds.add(listing.id);
+      busyListingIds.add(listing.id);
     });
 
     try {
@@ -138,18 +138,94 @@ class _MyListingsState extends State<MyListings> {
 
       if (mounted) {
         setState(() {
-          deletingListingIds.remove(listing.id);
+          busyListingIds.remove(listing.id);
         });
+      }
+    }
+  }
+
+  // RESOLVE OR REOPEN A LISTING
+  Future<void> changeListingStatus(
+      ListingModel listing, {
+        required bool resolve,
+      }) async {
+    if (!mounted || busyListingIds.contains(listing.id)) return;
+
+    // Lock this listing before opening the confirmation dialog.
+    setState(() => busyListingIds.add(listing.id));
+    final actionColor = resolve ? Colors.green : secondaryColor;
+
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          icon: Icon(
+            resolve ? Icons.check_circle_outline : Icons.refresh,
+            color: actionColor,
+            size: 40,
+          ),
+          title: Text(resolve ? 'Mark as Resolved?' : 'Reopen Listing?'),
+          content: Text(
+            resolve
+                ? '"${listing.title}" will be removed from Home but retained in My Listings.'
+                : '"${listing.title}" will become active and appear on Home again.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: actionColor,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(resolve ? 'Resolve' : 'Reopen'),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted || confirmed != true) return;
+
+      if (resolve) {
+        await listingService.markAsResolved(listing.id);
+      } else {
+        await listingService.reopenListing(listing.id);
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(resolve
+              ? 'Listing marked as resolved!'
+              : 'Listing reopened successfully!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      debugPrint('LISTING STATUS ERROR: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to update listing status. Please try again.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => busyListingIds.remove(listing.id));
       }
     }
   }
 
   Widget buildManagementMenu(ListingModel listing) {
 
-    final bool isDeleting =
-    deletingListingIds.contains(listing.id);
+    final bool isBusy =
+    busyListingIds.contains(listing.id);
 
-    if (isDeleting) {
+    if (isBusy) {
       return const Padding(
         padding: EdgeInsets.all(12),
         child: SizedBox(
@@ -178,6 +254,13 @@ class _MyListingsState extends State<MyListings> {
           await editListing(listing);
         }
 
+        else if (value == 'resolve') {
+          await changeListingStatus(listing, resolve: true);
+        }
+        else if (value == 'reopen') {
+          await changeListingStatus(listing, resolve: false);
+        }
+
         else if (value == 'delete') {
           await deleteListing(listing);
         }
@@ -202,6 +285,29 @@ class _MyListingsState extends State<MyListings> {
             ],
           ),
         ),
+
+        if (listing.status == 'active')
+          const PopupMenuItem<String>(
+            value: 'resolve',
+            child: Row(
+              children: [
+                Icon(Icons.check_circle_outline, color: Colors.green),
+                SizedBox(width: 12),
+                Text('Mark as Resolved', style: TextStyle(color: Colors.green)),
+              ],
+            ),
+          ),
+        if (listing.status == 'resolved')
+          const PopupMenuItem<String>(
+            value: 'reopen',
+            child: Row(
+              children: [
+                Icon(Icons.refresh, color: secondaryColor),
+                SizedBox(width: 12),
+                Text('Reopen Listing', style: TextStyle(color: secondaryColor)),
+              ],
+            ),
+          ),
 
         const PopupMenuItem<String>(
           value: 'delete',
@@ -291,7 +397,7 @@ class _MyListingsState extends State<MyListings> {
   }
 
   Future<void> editListing(ListingModel listing) async {
-    if (!mounted || deletingListingIds.contains(listing.id)) return;
+    if (!mounted || busyListingIds.contains(listing.id)) return;
 
     await Navigator.push<bool>(
       context,
@@ -531,7 +637,7 @@ class _MyListingsState extends State<MyListings> {
 
     return GestureDetector(
 
-      onTap: deletingListingIds.contains(listing.id)
+      onTap: busyListingIds.contains(listing.id)
           ? null
           : () => openListingDetails(listing),
 

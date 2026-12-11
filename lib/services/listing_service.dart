@@ -297,5 +297,104 @@ class ListingService {
     );
   }
 
+  Future<void> markAsResolved(String listingId) async {
+
+    await _updateListingStatus(
+      listingId,
+      'resolved',
+    );
+
+  }
+
+  Future<void> reopenListing(String listingId) async {
+
+    await _updateListingStatus(
+      listingId,
+      'active',
+    );
+
+  }
+
+  Future<void> _updateListingStatus(
+      String listingId,
+      String newStatus,
+      ) async {
+
+    // 1. CHECK AUTHENTICATION
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw Exception('User is not logged in');
+    }
+
+    // 2. VALIDATE LISTING ID
+    if (listingId.trim().isEmpty) {
+      throw Exception('Invalid listing ID');
+    }
+
+    // 3. VALIDATE NEW STATUS
+    if (newStatus != 'active' &&
+        newStatus != 'resolved') {
+
+      throw Exception('Invalid listing status');
+    }
+
+    // 4. GET DOCUMENT REFERENCE
+    final document = _listings.doc(listingId);
+
+    // 5. START FIRESTORE TRANSACTION
+    await _firestore.runTransaction<void>(
+          (transaction) async {
+
+        final snapshot =
+        await transaction.get(document);
+
+        // 6. CHECK DOCUMENT EXISTENCE
+        if (!snapshot.exists) {
+          throw Exception('Listing does not exist');
+        }
+
+        final data = snapshot.data();
+
+        // 7. VERIFY OWNERSHIP
+        if (data == null ||
+            data['ownerId'] != user.uid) {
+
+          throw Exception(
+            'You can only manage your own listings',
+          );
+        }
+
+        // 8. GET CURRENT STATUS
+        final currentStatus = data['status'];
+
+        // 9. PREVENT UNNECESSARY UPDATES
+        if (currentStatus == newStatus) {
+          return;
+        }
+
+        // 10. VALIDATE STATUS TRANSITION
+        final bool validTransition =
+            (currentStatus == 'active' &&
+                newStatus == 'resolved') ||
+                (currentStatus == 'resolved' &&
+                    newStatus == 'active');
+
+        if (!validTransition) {
+          throw Exception(
+            'Invalid listing status transition',
+          );
+        }
+
+        // 11. UPDATE STATUS
+        transaction.update(document, {
+          'status': newStatus,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      },
+    );
+  }
+
+
 
 }
