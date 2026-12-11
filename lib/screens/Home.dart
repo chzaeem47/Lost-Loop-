@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:semes_project/AppBar/AppBar.dart';
 import 'package:semes_project/screens/CreateListing.dart';
+import 'package:semes_project/screens/ListingDetails.dart';
 import 'package:semes_project/screens/Profile.dart';
 import 'package:semes_project/bottomNavigation/bottom_navigation.dart';
 import 'package:semes_project/custom_widgets/ActionCard.dart';
@@ -146,7 +147,18 @@ class _HomeState extends State<Home> {
 
               isLost: isLost,
 
-              onTap: () {},
+              onTap: () {
+
+                Navigator.push(
+                  context,
+
+                  MaterialPageRoute(
+                    builder: (context) => ListingDetails(
+                      listing: listing,
+                    ),
+                  ),
+                );
+              },
 
               onSaveTap: () {},
 
