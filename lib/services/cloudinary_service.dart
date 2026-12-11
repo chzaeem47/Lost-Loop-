@@ -94,9 +94,9 @@ class CloudinaryService {
         void Function(int completed, int total)? onProgress,
       }) async {
 
-    if (images.length > 3) {
+    if (images.length > 2) {
       throw Exception(
-        'Maximum 3 images are allowed',
+        'Maximum 2 images are allowed',
       );
     }
 

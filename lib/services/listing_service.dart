@@ -62,7 +62,7 @@ class ListingService {
       throw Exception('Invalid listing type');
     }
 
-    if (listing.imageUrls.length > 3 ||
+    if (listing.imageUrls.length > 2 ||
         listing.imageUrls.length !=
             listing.imagePublicIds.length) {
       throw Exception('Invalid listing images');
