@@ -1,7 +1,7 @@
-
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:semes_project/models/listing_model.dart';
+import 'package:semes_project/screens/CreateListing.dart';
 import 'package:semes_project/services/listing_service.dart';
 import 'package:semes_project/screens/ListingDetails.dart';
 
@@ -36,6 +36,199 @@ class _MyListingsState extends State<MyListings> {
       listingsStream = listingService.getMyListings();
     });
   }
+  final Set<String> deletingListingIds = {};
+
+  Future<void> deleteListing(ListingModel listing) async {
+
+    // Prevent duplicate deletion requests
+    if (deletingListingIds.contains(listing.id)) {
+      return;
+    }
+
+    // Ask for confirmation
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+
+          icon: const Icon(
+            Icons.delete_outline,
+            color: Colors.red,
+            size: 40,
+          ),
+
+          title: const Text('Delete Listing?'),
+
+          content: Text(
+            'Are you sure you want to delete '
+                '"${listing.title}"?\n\n'
+                'This action cannot be undone.',
+          ),
+
+          actions: [
+
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Cancel'),
+            ),
+
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    // Stop if user cancelled
+    if (!mounted || confirmed != true) return;
+
+    if (deletingListingIds.contains(listing.id)) {
+      return;
+    }
+
+    // Start loading
+    setState(() {
+      deletingListingIds.add(listing.id);
+    });
+
+    try {
+
+      // Delete from Firestore
+      await listingService.deleteListing(listing.id);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Listing deleted successfully!',
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+    } catch (e) {
+
+      debugPrint('DELETE LISTING ERROR: $e');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Unable to delete listing. Please try again.',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+
+    } finally {
+
+      if (mounted) {
+        setState(() {
+          deletingListingIds.remove(listing.id);
+        });
+      }
+    }
+  }
+
+  Widget buildManagementMenu(ListingModel listing) {
+
+    final bool isDeleting =
+    deletingListingIds.contains(listing.id);
+
+    if (isDeleting) {
+      return const Padding(
+        padding: EdgeInsets.all(12),
+        child: SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: secondaryColor,
+          ),
+        ),
+      );
+    }
+
+    return PopupMenuButton<String>(
+
+      icon: const Icon(
+        Icons.more_vert_rounded,
+        color: primaryColor,
+      ),
+
+      tooltip: 'Manage Listing',
+
+      onSelected: (value) async {
+
+        if (value == 'edit') {
+          await editListing(listing);
+        }
+
+        else if (value == 'delete') {
+          await deleteListing(listing);
+        }
+      },
+
+      itemBuilder: (context) => [
+
+        const PopupMenuItem<String>(
+          value: 'edit',
+
+          child: Row(
+            children: [
+
+              Icon(
+                Icons.edit_outlined,
+                color: secondaryColor,
+              ),
+
+              SizedBox(width: 12),
+
+              Text('Edit Listing'),
+            ],
+          ),
+        ),
+
+        const PopupMenuItem<String>(
+          value: 'delete',
+
+          child: Row(
+            children: [
+
+              Icon(
+                Icons.delete_outline,
+                color: Colors.red,
+              ),
+
+              SizedBox(width: 12),
+
+              Text(
+                'Delete Listing',
+                style: TextStyle(
+                  color: Colors.red,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
 
   // DATE FORMATTING
   String formatDate(DateTime date) {
@@ -92,6 +285,19 @@ class _MyListingsState extends State<MyListings> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> editListing(ListingModel listing) async {
+    if (!mounted || deletingListingIds.contains(listing.id)) return;
+
+    await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CreateListing(
+          existingListing: listing,
         ),
       ),
     );
@@ -325,7 +531,9 @@ class _MyListingsState extends State<MyListings> {
 
     return GestureDetector(
 
-      onTap: () => openListingDetails(listing),
+      onTap: deletingListingIds.contains(listing.id)
+          ? null
+          : () => openListingDetails(listing),
 
       child: Container(
         padding: const EdgeInsets.all(12),
@@ -477,11 +685,7 @@ class _MyListingsState extends State<MyListings> {
               ),
             ),
 
-            const Icon(
-              Icons.arrow_forward_ios_rounded,
-              size: 14,
-              color: secondaryColor,
-            ),
+            buildManagementMenu(listing),
           ],
         ),
       ),

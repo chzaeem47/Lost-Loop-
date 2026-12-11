@@ -9,7 +9,9 @@ import 'package:semes_project/services/listing_service.dart';
 import 'package:semes_project/services/cloudinary_service.dart';
 
 class CreateListing extends StatefulWidget {
-  const CreateListing({super.key});
+  final ListingModel? existingListing;
+
+  const CreateListing({super.key, this.existingListing});
 
   @override
   State<CreateListing> createState() => _CreateListingState();
@@ -26,6 +28,34 @@ class _CreateListingState extends State<CreateListing> {
 
   //IMAGE PICKS ARRAY
   final List<File> selectedImages = [];
+  final List<String> existingImageUrls = [];
+  final List<String> existingImagePublicIds = [];
+
+  bool get isEditMode => widget.existingListing != null;
+  int get totalImages => existingImageUrls.length + selectedImages.length;
+
+  @override
+  void initState() {
+    super.initState();
+    final listing = widget.existingListing;
+    if (listing == null) return;
+    titleController.text = listing.title;
+    descriptionController.text = listing.description;
+    locationController.text = listing.location;
+    selectedType = listing.type;
+    selectedCategory = categories.contains(listing.category) ? listing.category : null;
+    selectedDate = listing.incidentDate;
+    existingImageUrls.addAll(listing.imageUrls);
+    existingImagePublicIds.addAll(listing.imagePublicIds);
+  }
+
+  void removeExistingImage(int index) {
+    if (isPickingImages || isPublishing) return;
+    setState(() {
+      existingImageUrls.removeAt(index);
+      existingImagePublicIds.removeAt(index);
+    });
+  }
 
   //MAX 2 IMAGES SELECTED
   static const int maxImages = 2;
@@ -125,6 +155,21 @@ class _CreateListingState extends State<CreateListing> {
       return;
     }
 
+    final original = widget.existingListing;
+    if (original != null && original.ownerId != user.uid) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You can only edit your own listings')),
+      );
+      return;
+    }
+    if (totalImages > maxImages || existingImageUrls.length != existingImagePublicIds.length) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Invalid images. Please check your photos.')),
+      );
+      return;
+    }
+    final retainedUrls = List<String>.of(existingImageUrls);
+    final retainedIds = List<String>.of(existingImagePublicIds);
     // Capture form values before asynchronous operations
     final title = titleController.text.trim();
     final description = descriptionController.text.trim();
@@ -178,18 +223,20 @@ class _CreateListingState extends State<CreateListing> {
       if (!mounted) return;
 
       // STEP 2: Extract image URLs
-      final List<String> imageUrls = uploadedResults
-          .map((image) => image['secure_url']!)
-          .toList();
+      final List<String> imageUrls = [
+        ...retainedUrls,
+        ...uploadedResults.map((image) => image['secure_url']!),
+      ];
 
       // STEP 3: Extract image public IDs
-      final List<String> imagePublicIds = uploadedResults
-          .map((image) => image['public_id']!)
-          .toList();
+      final List<String> imagePublicIds = [
+        ...retainedIds,
+        ...uploadedResults.map((image) => image['public_id']!),
+      ];
 
       // STEP 4: Generate search keywords
       final List<String> keywords =
-      generateSearchKeywords(
+      ListingService().generateSearchKeywords(
         title,
         category,
         description,
@@ -198,7 +245,7 @@ class _CreateListingState extends State<CreateListing> {
 
       // STEP 5: Construct listing model
       final ListingModel listing = ListingModel(
-        id: '',
+        id: original?.id ?? '',
         ownerId: user.uid,
         title: title,
         description: description,
@@ -208,7 +255,8 @@ class _CreateListingState extends State<CreateListing> {
         incidentDate: incidentDate,
         imageUrls: imageUrls,
         imagePublicIds: imagePublicIds,
-        status: 'active',
+        status: original?.status ?? 'active',
+        createdAt: original?.createdAt,
         searchKeywords: keywords,
       );
 
@@ -217,18 +265,24 @@ class _CreateListingState extends State<CreateListing> {
       });
 
       // STEP 6: Save listing to Firestore
-      final String listingId =
-      await ListingService().createListing(listing);
-
-      debugPrint('LISTING CREATED: $listingId');
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid) {
+        throw StateError('Authentication changed during submission');
+      }
+      if (isEditMode) {
+        await ListingService().updateListing(listing);
+        debugPrint('LISTING UPDATED: ${listing.id}');
+      } else {
+        final listingId = await ListingService().createListing(listing);
+        debugPrint('LISTING CREATED: $listingId');
+      }
 
       if (!mounted) return;
 
       // STEP 7: Show success message
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Listing published successfully!',
+            isEditMode ? 'Listing updated successfully!' : 'Listing published successfully!',
           ),
           backgroundColor: Colors.green,
         ),
@@ -250,9 +304,9 @@ class _CreateListingState extends State<CreateListing> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Unable to publish listing. Please try again.',
+            isEditMode ? 'Unable to update listing. Please try again.' : 'Unable to publish listing. Please try again.',
           ),
           backgroundColor: Colors.red,
         ),
@@ -420,7 +474,7 @@ class _CreateListingState extends State<CreateListing> {
                 const SizedBox(height: 20),
 
                 Text(
-                  'Publishing Listing',
+                  isEditMode ? 'Saving Changes' : 'Publishing Listing',
 
                   style: GoogleFonts.tinos(
                     fontSize: 23,
@@ -516,8 +570,8 @@ class _CreateListingState extends State<CreateListing> {
   //IMAGE PICK FROM GALLERY
   Future<void> pickImagesFromGallery() async {
 
-    if (isPickingImages ||
-        selectedImages.length >= maxImages) {
+    if (isPublishing || isPickingImages ||
+        totalImages >= maxImages) {
       return;
     }
 
@@ -528,7 +582,7 @@ class _CreateListingState extends State<CreateListing> {
     try {
 
       final int remainingSlots =
-          maxImages - selectedImages.length;
+          maxImages - totalImages;
 
       final List<XFile> pickedImages =
       await imagePicker.pickMultiImage(
@@ -596,8 +650,8 @@ class _CreateListingState extends State<CreateListing> {
   //CAPTURE IMG FROM CAMERA
   Future<void> takeListingPhoto() async {
 
-    if (isPickingImages ||
-        selectedImages.length >= maxImages) {
+    if (isPublishing || isPickingImages ||
+        totalImages >= maxImages) {
       return;
     }
 
@@ -657,8 +711,8 @@ class _CreateListingState extends State<CreateListing> {
   //BOTTOM POPUP FOR DIFF ACTION SELECTION OF IMAGES
   void showImageOptions() {
 
-    if (isPickingImages ||
-        selectedImages.length >= maxImages) {
+    if (isPublishing || isPickingImages ||
+        totalImages >= maxImages) {
       return;
     }
 
@@ -735,7 +789,7 @@ class _CreateListingState extends State<CreateListing> {
   //IMAGE REMOVAL
   void removeImage(int index) {
 
-    if (isPickingImages) return;
+    if (isPickingImages || isPublishing) return;
 
     setState(() {
       selectedImages.removeAt(index);
@@ -759,7 +813,7 @@ class _CreateListingState extends State<CreateListing> {
             fieldLabel('Item Photos'),
 
             Text(
-              '${selectedImages.length}/$maxImages',
+              '$totalImages/$maxImages',
 
               style: const TextStyle(
                 color: secondaryColor,
@@ -776,6 +830,45 @@ class _CreateListingState extends State<CreateListing> {
           runSpacing: 10,
 
           children: [
+
+            // DISPLAY RETAINED CLOUDINARY IMAGES
+            ...List.generate(existingImageUrls.length, (index) {
+              return Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      existingImageUrls[index],
+                      width: 95,
+                      height: 110,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        width: 95,
+                        height: 110,
+                        color: const Color(0xFFF0F2F8),
+                        child: const Icon(Icons.image_not_supported_outlined),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: GestureDetector(
+                      onTap: isPickingImages || isPublishing
+                          ? null : () => removeExistingImage(index),
+                      child: Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: const BoxDecoration(
+                          color: Colors.black54,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.close, color: Colors.white, size: 17),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }),
 
             // DISPLAY SELECTED IMAGES
             ...List.generate(
@@ -829,7 +922,7 @@ class _CreateListingState extends State<CreateListing> {
             ),
 
             // ADD MORE IMAGES BUTTON
-            if (selectedImages.length < maxImages)
+            if (totalImages < maxImages)
 
               InkWell(
                 onTap: isPickingImages
@@ -911,26 +1004,6 @@ class _CreateListingState extends State<CreateListing> {
     );
   }
 
-  //GENERATE SEARCH KEYWORDS FOR LISTING ITEMS
-  List<String> generateSearchKeywords(
-      String title,
-      String category,
-      String description,
-      String location,
-      ) {
-
-    final String combinedText =
-    '$title $category $description $location'
-        .toLowerCase();
-
-    final List<String> words = combinedText
-        .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
-        .where((word) => word.isNotEmpty)
-        .toList();
-
-    return words.toSet().take(100).toList();
-  }
-
   @override
   Widget build(BuildContext context) {
 
@@ -949,7 +1022,7 @@ class _CreateListingState extends State<CreateListing> {
           elevation: 0,
 
           title: Text(
-            'Create Listing',
+            isEditMode ? 'Edit Listing' : 'Create Listing',
             style: GoogleFonts.tinos(
               fontSize: 25,
               fontWeight: FontWeight.bold,
@@ -1176,7 +1249,7 @@ class _CreateListingState extends State<CreateListing> {
                               strokeWidth: 3,
                             ),
                           )
-                              : Text('Publish Listing', style: GoogleFonts.tinos(
+                              : Text(isEditMode ? 'Save Changes' : 'Publish Listing', style: GoogleFonts.tinos(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
                           ),

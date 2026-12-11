@@ -5,6 +5,27 @@ import 'package:semes_project/models/listing_model.dart';
 
 class ListingService {
 
+  List<String> generateSearchKeywords(
+      String title,
+      String category,
+      String description,
+      String location,
+      ) {
+
+    final combinedText =
+    '$title $category $description $location'
+        .toLowerCase();
+
+    final words = combinedText
+        .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
+        .where((word) => word.isNotEmpty)
+        .toSet()
+        .take(100)
+        .toList();
+
+    return words;
+  }
+
   final FirebaseFirestore _firestore =
       FirebaseFirestore.instance;
 
@@ -126,4 +147,155 @@ class ListingService {
 
     });
   }
+
+
+  Future<void> updateListing(ListingModel listing) async {
+
+    // 1. CHECK AUTHENTICATION
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw Exception('User is not logged in');
+    }
+
+    // 2. VALIDATE LISTING ID
+    if (listing.id.trim().isEmpty) {
+      throw Exception('Invalid listing ID');
+    }
+
+    // 3. CHECK OWNERSHIP
+    if (listing.ownerId != user.uid) {
+      throw Exception(
+        'You can only edit your own listings',
+      );
+    }
+
+    // 4. PREPARE UPDATED VALUES
+    final title = listing.title.trim();
+    final description = listing.description.trim();
+    final location = listing.location.trim();
+
+    // 5. VALIDATE REQUIRED FIELDS
+    if (title.isEmpty ||
+        description.isEmpty ||
+        location.isEmpty ||
+        listing.category.trim().isEmpty) {
+
+      throw Exception(
+        'Please complete all required fields',
+      );
+    }
+
+    // 6. VALIDATE FIELD LENGTHS
+    if (title.length > 100 ||
+        description.length > 1000 ||
+        location.length > 150) {
+
+      throw Exception('Listing field length exceeded');
+    }
+
+    // 7. VALIDATE LISTING TYPE
+    if (listing.type != 'lost' &&
+        listing.type != 'found') {
+
+      throw Exception('Invalid listing type');
+    }
+
+    // 8. VALIDATE IMAGES
+    if (listing.imageUrls.length > 2 ||
+        listing.imageUrls.length !=
+            listing.imagePublicIds.length) {
+
+      throw Exception('Invalid listing images');
+    }
+
+    // 9. VALIDATE INCIDENT DATE
+    if (listing.incidentDate.isAfter(DateTime.now())) {
+      throw Exception('Incident date cannot be in the future');
+    }
+
+    // 10. PREPARE SEARCH KEYWORDS
+    final keywords = generateSearchKeywords(
+      title,
+      listing.category,
+      description,
+      location,
+    );
+
+    // 11. PREPARE EDITABLE DATA ONLY
+    final Map<String, dynamic> updatedData = {
+
+      'title': title,
+
+      'description': description,
+
+      'type': listing.type,
+
+      'category': listing.category,
+
+      'location': location,
+
+      'incidentDate': Timestamp.fromDate(
+        listing.incidentDate,
+      ),
+
+      'imageUrls': listing.imageUrls,
+
+      'imagePublicIds': listing.imagePublicIds,
+
+      'searchKeywords': keywords,
+
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    // 12. UPDATE FIRESTORE DOCUMENT
+    await _listings
+        .doc(listing.id)
+        .update(updatedData);
+  }
+
+
+  Future<void> deleteListing(String listingId) async {
+
+    // 1. CHECK AUTHENTICATION
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw Exception('User is not logged in');
+    }
+
+    // 2. VALIDATE LISTING ID
+    if (listingId.trim().isEmpty) {
+      throw Exception('Invalid listing ID');
+    }
+
+    // 3. GET DOCUMENT REFERENCE
+    final document = _listings.doc(listingId);
+
+    // 4. CHECK OWNERSHIP AND DELETE
+    await _firestore.runTransaction<void>(
+          (transaction) async {
+
+        final snapshot = await transaction.get(document);
+
+        if (!snapshot.exists) {
+          throw Exception('Listing does not exist');
+        }
+
+        final data = snapshot.data();
+
+        if (data == null ||
+            data['ownerId'] != user.uid) {
+
+          throw Exception(
+            'You can only delete your own listings',
+          );
+        }
+
+        transaction.delete(document);
+      },
+    );
+  }
+
+
 }
