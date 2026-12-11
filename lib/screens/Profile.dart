@@ -4,6 +4,7 @@ import 'package:semes_project/AppBar/AppBar.dart';
 import 'package:semes_project/Auth_Functions/Signout_User.dart';
 import 'package:semes_project/screens/Home.dart';
 import 'package:semes_project/bottomNavigation/bottom_navigation.dart';
+import 'package:semes_project/screens/MyListings.dart';
 import 'package:semes_project/services/user_service.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
@@ -386,6 +387,60 @@ class _ProfileState extends State<Profile> {
     }
   }
 
+  Widget buildMyListingsButton() {
+    return Container(
+      margin: const EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: 8,
+      ),
+
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F5FF),
+        borderRadius: BorderRadius.circular(15),
+      ),
+
+      child: ListTile(
+        leading: const Icon(
+          Icons.inventory_2_outlined,
+          color: Color(0xFF143DF4),
+          size: 28,
+        ),
+
+        title: Text(
+          'My Listings',
+          style: GoogleFonts.tinos(
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+            color: const Color(0xFF07076C),
+          ),
+        ),
+
+        subtitle: const Text(
+          'View and manage your published items',
+          style: TextStyle(
+            fontSize: 12,
+            color: Colors.grey,
+          ),
+        ),
+
+        trailing: const Icon(
+          Icons.arrow_forward_ios_rounded,
+          size: 16,
+          color: Color(0xFF143DF4),
+        ),
+
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const MyListings(),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -492,6 +547,9 @@ class _ProfileState extends State<Profile> {
 
             const SizedBox(height: 40),
 
+            buildMyListingsButton(),
+
+            const SizedBox(height: 15),
             // Existing Signout button
             Container(
               decoration: BoxDecoration(
