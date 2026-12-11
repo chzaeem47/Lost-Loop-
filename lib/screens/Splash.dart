@@ -1,7 +1,7 @@
 
   import 'package:flutter/material.dart';
   import 'package:google_fonts/google_fonts.dart';
-  import 'package:semes_project/Signup.dart';
+  import 'package:semes_project/screens/Signup.dart';
 
   class Splash extends StatefulWidget {
     const Splash({super.key});

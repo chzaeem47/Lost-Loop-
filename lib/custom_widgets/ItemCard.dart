@@ -3,179 +3,225 @@ import 'package:google_fonts/google_fonts.dart';
 
 class ItemCard extends StatelessWidget {
   final String title;
-  final String color;
+  final String subtitle;
   final String location;
   final String date;
   final String imagePath;
-  final String? status; // "Missing", "Found", "Lost", etc.
-  final bool isLost; // true = Missing (Red tag), false = Found (Blue tag)
+  final String? status;
+  final bool isLost;
+  final bool isSaved;
   final VoidCallback? onTap;
-  final double? width;
-  final double? height;
+  final VoidCallback? onSaveTap;
+  final VoidCallback? onMessageTap;
 
   const ItemCard({
     super.key,
     required this.title,
-    required this.color,
+    required this.subtitle,
     required this.location,
     required this.date,
     required this.imagePath,
     this.status,
-    this.isLost = true,
+    this.isLost = false,
+    this.isSaved = false,
     this.onTap,
-    this.width,
-    this.height,
+    this.onSaveTap,
+    this.onMessageTap,
   });
 
   bool get _isNetworkImage =>
-      imagePath.startsWith('http://') || imagePath.startsWith('https://');
+      imagePath.startsWith('http://') ||
+          imagePath.startsWith('https://');
+
+  static const Color blue = Color(0xFF143DF4);
+  static const Color navy = Color(0xFF07076C);
+  static const Color muted = Color(0xFF708099);
 
   @override
   Widget build(BuildContext context) {
-    // Status text & colors
     final String badgeText = status ?? (isLost ? "Missing" : "Found");
-    final bool isMissingTag = isLost ||
+    final bool missing = isLost ||
         badgeText.toLowerCase().contains('missing') ||
         badgeText.toLowerCase().contains('lost');
-
-    final Color badgeBg = isMissingTag
-        ? const Color(0xFFFEF2F2) // Light Red background for Missing
-        : const Color(0xFFEFF6FF); // Light Blue background for Found
-
-    final Color badgeBorder = isMissingTag
-        ? const Color(0xFFFECACA) // Red border
-        : const Color(0xFFBFDBFE); // Blue border
-
-    final Color badgeTextColor = isMissingTag
-        ? const Color(0xFFDC2626) // Deep Red text
-        : const Color(0xFF143DF4); // Primary Blue text
+    final Color badgeColor = missing ? const Color(0xFFE53E3E) : blue;
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: width,
-        height: height,
+        height: 126,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
           border: Border.all(
             color: const Color(0xFFE8EEF8),
             width: 1.2,
           ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF07076C).withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
+              color: blue.withValues(alpha: 0.10),
+              blurRadius: 14,
+              spreadRadius: 1,
+              offset: const Offset(0, 5),
+            ),
+            BoxShadow(
+              color: Colors.white.withValues(alpha: 0.8),
+              blurRadius: 6,
+              offset: const Offset(-2, -2),
             ),
           ],
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(7.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Top Image with rounded corners
-              Expanded(
-                flex: 58,
+              // LEFT IMAGE: Touches Top, Left, and Bottom of Card with Straight Right Line
+              SizedBox(
+                width: 112,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(15),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: double.infinity,
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(24),
+                    bottomLeft: Radius.circular(24),
+                  ),
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        right: BorderSide(
+                          color: Color(0xFFE8EEF8),
+                          width: 1,
+                        ),
+                      ),
+                    ),
                     child: _isNetworkImage
                         ? Image.network(
                             imagePath,
+                            width: double.infinity,
+                            height: double.infinity,
                             fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                _buildImageError(),
+                            errorBuilder: (c, e, s) => _buildImageError(),
                           )
                         : Image.asset(
                             imagePath,
+                            width: double.infinity,
+                            height: double.infinity,
                             fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                _buildImageError(),
+                            errorBuilder: (c, e, s) => _buildImageError(),
                           ),
                   ),
                 ),
               ),
 
-              const SizedBox(height: 6),
-
-              // Details Section
+              // RIGHT DETAILS CONTENT
               Expanded(
-                flex: 42,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // Title + Status Badge Row
+                      // Row 1: Status Badge + Bookmark Icon
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Expanded(
-                            child: Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.tinos(
-                                color: const Color(0xFF07076C),
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
-                              vertical: 2,
+                              vertical: 1.5,
                             ),
                             decoration: BoxDecoration(
-                              color: badgeBg,
-                              borderRadius: BorderRadius.circular(6),
+                              color: missing
+                                  ? const Color(0xFFFFEEEE)
+                                  : const Color(0xFFE8EFFF),
+                              borderRadius: BorderRadius.circular(20),
                               border: Border.all(
-                                color: badgeBorder,
-                                width: 0.8,
+                                color: badgeColor.withValues(alpha: 0.15),
                               ),
                             ),
-                            child: Text(
-                              badgeText,
-                              style: GoogleFonts.tinos(
-                                color: badgeTextColor,
-                                fontSize: 9,
-                                fontStyle: FontStyle.italic,
-                                fontWeight: FontWeight.bold,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  missing
+                                      ? Icons.error_rounded
+                                      : Icons.check_circle_rounded,
+                                  size: 12,
+                                  color: badgeColor,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  badgeText,
+                                  style: GoogleFonts.tinos(
+                                    color: badgeColor,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          GestureDetector(
+                            onTap: onSaveTap,
+                            child: Container(
+                              width: 25,
+                              height: 25,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: const Color(0xFFF0F5FF),
+                                border: Border.all(
+                                  color: const Color(0xFFE2E8F0),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Icon(
+                                isSaved
+                                    ? Icons.bookmark_rounded
+                                    : Icons.bookmark_border_rounded,
+                                color: blue,
+                                size: 14,
                               ),
                             ),
                           ),
                         ],
                       ),
 
-                      // Color Subtitle
+                      // Title
                       Text(
-                        color,
+                        title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.tinos(
-                          color: const Color(0xFF708099),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
+                          color: navy,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          fontStyle: FontStyle.italic,
                         ),
                       ),
 
-                      const SizedBox(height: 6),
+                      // Subtitle / Description
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.tinos(
+                          color: muted,
+                          fontSize: 11,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
 
-                      // Location Row
+                      // Location
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(
-                            Icons.location_on_rounded,
-                            size: 11.5,
-                            color: Color(0xFF708099),
+                          const Padding(
+                            padding: EdgeInsets.only(top: 1),
+                            child: Icon(
+                              Icons.location_on_rounded,
+                              size: 12.5,
+                              color: blue,
+                            ),
                           ),
                           const SizedBox(width: 3),
                           Expanded(
@@ -184,33 +230,70 @@ class ItemCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.tinos(
-                                color: const Color(0xFF708099),
+                                color: muted,
                                 fontSize: 10,
+                                height: 1.15,
                               ),
                             ),
                           ),
                         ],
                       ),
 
-                      const SizedBox(height: 2),
-
-                      // Date Row
+                      // Row 5: Date + Message Pill Button
                       Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Icon(
-                            Icons.calendar_today_rounded,
-                            size: 10.5,
-                            color: Color(0xFF708099),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.calendar_month_rounded,
+                                size: 12,
+                                color: blue,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                date,
+                                style: GoogleFonts.tinos(
+                                  color: muted,
+                                  fontSize: 9.5,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              date,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.tinos(
-                                color: const Color(0xFF708099),
-                                fontSize: 10,
+                          GestureDetector(
+                            onTap: onMessageTap,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF0F5FF),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: blue,
+                                  width: 1.1,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.chat_bubble_outline_rounded,
+                                    size: 10,
+                                    color: blue,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    "Message",
+                                    style: GoogleFonts.tinos(
+                                      color: blue,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.bold,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -229,12 +312,12 @@ class ItemCard extends StatelessWidget {
 
   Widget _buildImageError() {
     return Container(
-      color: const Color(0xFFF1F5F9),
+      color: const Color(0xFFF1F5FF),
       child: const Center(
         child: Icon(
           Icons.image_not_supported_outlined,
           color: Color(0xFF94A3B8),
-          size: 24,
+          size: 26,
         ),
       ),
     );

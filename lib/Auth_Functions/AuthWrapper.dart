@@ -1,7 +1,8 @@
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:semes_project/Home.dart';
-import 'package:semes_project/Splash.dart';
+import 'package:semes_project/screens/Home.dart';
+import 'package:semes_project/screens/Splash.dart';
 
 class AuthWrapper extends StatelessWidget {
   const AuthWrapper({super.key});
@@ -9,13 +10,13 @@ class AuthWrapper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.userChanges(),
+      stream: FirebaseAuth.instance.authStateChanges(),
 
       builder: (context, snapshot) {
 
-        // While Firebase checks the login status
+        // While Firebase checks authentication
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return Scaffold(
+          return const Scaffold(
             body: Center(
               child: CircularProgressIndicator(),
             ),
@@ -24,11 +25,11 @@ class AuthWrapper extends StatelessWidget {
 
         // If user is logged in
         if (snapshot.hasData) {
-          return HomeScreen();
+          return const Home();
         }
 
-        // If user is not logged in
-        return Splash();
+        // If user is logged out
+        return const Splash();
       },
     );
   }

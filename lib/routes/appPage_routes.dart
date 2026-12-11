@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:semes_project/AuthWrapper.dart';
-import 'package:semes_project/ForgotPassword.dart';
-import 'package:semes_project/Profile.dart';
-import 'package:semes_project/Signin.dart';
-import 'package:semes_project/Signup.dart';
+import 'package:semes_project/Auth_Functions/AuthWrapper.dart';
+import 'package:semes_project/screens/ForgotPassword.dart';
+import 'package:semes_project/screens/Profile.dart';
+import 'package:semes_project/screens/Signin.dart';
+import 'package:semes_project/screens/Signup.dart';
 
 class ApppageRoutes {
   static const String SplashRoute = '/';

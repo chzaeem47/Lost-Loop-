@@ -44,90 +44,104 @@ class _CustomBottomNavigationState extends State<CustomBottomNavigation> {
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
 
-    return Container(
-      height: 60 + bottomPadding,
-      padding: EdgeInsets.only(bottom: bottomPadding),
-      decoration: const BoxDecoration(
-        color: Color(0xFF143DF4), // Vibrant Primary Blue
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
-        ),
-        border: Border(
-          top: BorderSide(
-            color: Color(0xFF00C8FF), // Cyan Top Glow Border
-            width: 1.8,
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPadding > 0 ? bottomPadding : 14),
+      child: Container(
+        height: 58,
+        decoration: BoxDecoration(
+          color: const Color(0xFF143DF4), // Primary Blue
+          borderRadius: BorderRadius.circular(40), // Detached Floating Pill
+          border: Border.all(
+            color: const Color(0xFF00C8FF).withValues(alpha: 0.6), // Cyan Edge Highlight
+            width: 1.5,
           ),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          // Tab 0: Home
-          _buildTabItem(
-            index: 0,
-            child: const Icon(
-              Icons.home_outlined,
-              color: Colors.white,
-              size: 30,
+          boxShadow: [
+            // Glassmorphism Outer Blue Glow
+            BoxShadow(
+              color: const Color(0xFF143DF4).withValues(alpha: 0.42),
+              blurRadius: 20,
+              spreadRadius: 2,
+              offset: const Offset(0, 10),
             ),
-          ),
-
-          // Tab 1: Search with Yellow Sparkle
-          _buildTabItem(
-            index: 1,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: const [
-                Icon(
-                  Icons.search_rounded,
+            // Floating Depth Shadow
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.15),
+              blurRadius: 10,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(40),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              // Tab 0: Home
+              _buildTabItem(
+                index: 0,
+                child: const Icon(
+                  Icons.home_outlined,
                   color: Colors.white,
-                  size: 30,
+                  size: 26,
                 ),
-                Positioned(
-                  top: -2,
-                  right: -3,
-                  child: Icon(
-                    Icons.auto_awesome,
-                    color: Color(0xFFFFE600), // Vibrant Yellow Sparkle
-                    size: 15,
-                  ),
+              ),
+
+              // Tab 1: Search with Yellow Sparkle
+              _buildTabItem(
+                index: 1,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: const [
+                    Icon(
+                      Icons.search_rounded,
+                      color: Colors.white,
+                      size: 26,
+                    ),
+                    Positioned(
+                      top: -2,
+                      right: -4,
+                      child: Icon(
+                        Icons.auto_awesome,
+                        color: Color(0xFFFFE600), // Vibrant Yellow Sparkle
+                        size: 13,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
 
-          // Tab 2: Link / Matches
-          _buildTabItem(
-            index: 2,
-            child: const Icon(
-              Icons.link_rounded,
-              color: Colors.white,
-              size: 30,
-            ),
-          ),
+              // Tab 2: Link / Matches
+              _buildTabItem(
+                index: 2,
+                child: const Icon(
+                  Icons.link_rounded,
+                  color: Colors.white,
+                  size: 26,
+                ),
+              ),
 
-          // Tab 3: Document / Reports
-          _buildTabItem(
-            index: 3,
-            child: const Icon(
-              Icons.description_outlined,
-              color: Colors.white,
-              size: 30,
-            ),
-          ),
+              // Tab 3: Document / Reports
+              _buildTabItem(
+                index: 3,
+                child: const Icon(
+                  Icons.description_outlined,
+                  color: Colors.white,
+                  size: 25,
+                ),
+              ),
 
-          // Tab 4: Profile / User Account
-          _buildTabItem(
-            index: 4,
-            child: const Icon(
-              Icons.account_circle_outlined,
-              color: Colors.white,
-              size: 30,
-            ),
+              // Tab 4: Profile / User Account
+              _buildTabItem(
+                index: 4,
+                child: const Icon(
+                  Icons.account_circle_outlined,
+                  color: Colors.white,
+                  size: 26,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -138,22 +152,33 @@ class _CustomBottomNavigationState extends State<CustomBottomNavigation> {
   }) {
     final isSelected = _currentIndex == index;
 
-    return InkWell(
-      onTap: () => _handleTabTap(index),
-      splashColor: Colors.transparent,
-      highlightColor: Colors.transparent,
-      child: Container(
-        width: 50,
-        height: 50,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF080D70) : Colors.transparent, // Navy Dome
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(22),
-            topRight: Radius.circular(22),
+    return Expanded(
+      child: InkWell(
+        onTap: () => _handleTabTap(index),
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isSelected ? const Color(0xFF07076C) : Colors.transparent, // Fully Circular Dark Navy
+              shape: BoxShape.circle,
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.2),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: child,
           ),
         ),
-        child: child,
       ),
     );
   }
