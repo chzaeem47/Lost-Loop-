@@ -1,43 +1,41 @@
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:semes_project/appPage_routes.dart';
+import 'package:semes_project/routes/appPage_routes.dart';
 import 'package:semes_project/custom_widgets/TextField.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:semes_project/services/user_service.dart';
 
-class Signup extends StatefulWidget {
+class Signin extends StatefulWidget {
   @override
-  State<Signup> createState() => _SignupState();
+  State<Signin> createState() => _SigninState();
 }
 
-class _SignupState extends State<Signup> {
+class _SigninState extends State<Signin> {
 
-  TextEditingController nameController = TextEditingController();
   TextEditingController emailController = TextEditingController();
   TextEditingController passwordController = TextEditingController();
+
   bool isLoading = false;
   bool isGoogleLoading = false;
 
-  Future<void> signupUser() async {
+  // EMAIL AND PASSWORD SIGN IN
+  Future<void> signinUser() async {
+
     setState(() {
       isLoading = true;
     });
 
     try {
-      UserCredential userCredential = await FirebaseAuth.instance
-          .createUserWithEmailAndPassword(
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: emailController.text.trim(),
         password: passwordController.text,
       );
 
-      await userCredential.user!.updateDisplayName(
-        nameController.text.trim(),
-      );
-
       if (!mounted) return;
 
-      nameController.clear();
       emailController.clear();
       passwordController.clear();
 
@@ -48,16 +46,18 @@ class _SignupState extends State<Signup> {
       );
 
     } on FirebaseAuthException catch (e) {
+
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.message ?? 'Registration failed!'),
+          content: Text(e.message ?? 'Login failed!'),
           backgroundColor: Colors.red,
         ),
       );
 
     } catch (e) {
+
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -68,6 +68,7 @@ class _SignupState extends State<Signup> {
       );
 
     } finally {
+
       if (mounted) {
         setState(() {
           isLoading = false;
@@ -76,8 +77,8 @@ class _SignupState extends State<Signup> {
     }
   }
 
-
-  Future<void> signUpWithGoogle() async {
+  // GOOGLE SIGN IN
+  Future<void> signInWithGoogle() async {
 
     // Start loading
     setState(() {
@@ -87,37 +88,46 @@ class _SignupState extends State<Signup> {
     try {
 
       // 1. Select Google account
-      final GoogleSignInAccount googleUser = await GoogleSignIn.instance.authenticate();
+      final GoogleSignInAccount googleUser =
+      await GoogleSignIn.instance.authenticate();
+
       // 2. Get Google authentication information
-      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+      final GoogleSignInAuthentication googleAuth =
+          googleUser.authentication;
+
       // 3. Get ID token
       final String? idToken = googleAuth.idToken;
+
       if (idToken == null) {
         throw Exception('Google ID token is missing!');
       }
+
       // 4. Create Firebase credential
-      final OAuthCredential credential = GoogleAuthProvider.credential(
+      final OAuthCredential credential =
+      GoogleAuthProvider.credential(
         idToken: idToken,
       );
 
-      // 5. Create account or sign in with Firebase
+      // 5. Sign in to Firebase
+      // 5. Sign in to Firebase
       final UserCredential userCredential =
-      await FirebaseAuth.instance.signInWithCredential(
-        credential,
-      );
+      await FirebaseAuth.instance.signInWithCredential(credential);
+
+      final user = userCredential.user;
+
+      if (user == null) {
+        throw Exception('Firebase user was not found!');
+      }
+
+// 6. Initialize or restore the user's profile.
+      await UserService().initializeGoogleProfile(user);
 
       if (!mounted) return;
 
-      // Check Firebase user
-      final user = userCredential.user;
+      emailController.clear();
+      passwordController.clear();
 
-      debugPrint('Google User Created/Authenticated');
-      debugPrint('Name: ${user?.displayName}');
-      debugPrint('Email: ${user?.email}');
-      debugPrint('UID: ${user?.uid}');
-      debugPrint('Photo: ${user?.photoURL}');
-
-      // 6. Navigate to AuthWrapper
+      // Navigate to AuthWrapper
       Navigator.pushNamedAndRemoveUntil(
         context,
         ApppageRoutes.SplashRoute,
@@ -128,12 +138,12 @@ class _SignupState extends State<Signup> {
 
       if (!mounted) return;
 
-      // Ignore user cancellation
+      // Ignore cancellation
       if (e.code != GoogleSignInExceptionCode.canceled) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              e.description ?? 'Google Sign Up failed!',
+              e.description ?? 'Google Sign In failed!',
             ),
             backgroundColor: Colors.red,
           ),
@@ -147,7 +157,7 @@ class _SignupState extends State<Signup> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            e.message ?? 'Firebase registration failed!',
+            e.message ?? 'Firebase authentication failed!',
           ),
           backgroundColor: Colors.red,
         ),
@@ -157,7 +167,7 @@ class _SignupState extends State<Signup> {
 
       if (!mounted) return;
 
-      debugPrint('Google Sign Up Error: $e');
+      debugPrint('Google Sign In Error: $e');
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -179,34 +189,48 @@ class _SignupState extends State<Signup> {
 
   @override
   Widget build(BuildContext context) {
+
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Background Image
-          Image.asset('assets/images/signup-bg.png', fit: BoxFit.cover),
 
+          // Full-screen background image
+          Image.asset(
+            'assets/images/signup-bg.png',
+            fit: BoxFit.cover,
+          ),
+
+          // Responsive content
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
+
                 return SizedBox(
                   width: constraints.maxWidth,
                   height: constraints.maxHeight,
+
                   child: FittedBox(
                     fit: BoxFit.contain,
                     alignment: Alignment.center,
+
                     child: SizedBox(
                       width: 360,
                       height: 810,
+
                       child: Stack(
+                        clipBehavior: Clip.hardEdge,
                         children: [
-                          // Heading
+
+                          // Sign In heading
                           Positioned(
                             left: 22,
                             top: 164,
-                            child: Text('Sign Up', style: GoogleFonts.ibmPlexSerif(
+                            child: Text(
+                              "Sign In",
+                              style: GoogleFonts.ibmPlexSans(
+                                fontWeight: FontWeight.w500,
                                 fontSize: 45,
-                                fontWeight: FontWeight.w600,
                                 color: Colors.white,
                               ),
                             ),
@@ -217,128 +241,159 @@ class _SignupState extends State<Signup> {
                             left: 24,
                             top: 225,
                             child: SizedBox(
-                              width: 200,
-                              child: Text('Create your account to\ncontinue', style: GoogleFonts.roboto(
+                              width: 160,
+                              child: Text(
+                                "Enter your credentials to\ncontinue",
+                                style: GoogleFonts.roboto(
+                                  color: Colors.grey.shade300,
                                   fontSize: 12,
-                                  color: Colors.white,
                                 ),
                               ),
                             ),
                           ),
 
-                          // Already have an account?
+                          // Don't have an account?
                           Positioned(
                             left: 22,
                             top: 268,
-                            child: Text('Already have an\naccount?', style: GoogleFonts.ibmPlexSans(
+                            child: Text(
+                              "Don't have an\naccount?",
+                              style: GoogleFonts.ibmPlexSans(
+                                fontWeight: FontWeight.w500,
                                 fontSize: 14,
-                                fontStyle: FontStyle.italic,
                                 color: Colors.white,
+                                fontStyle: FontStyle.italic,
                               ),
                             ),
                           ),
 
-                          // Sign In small button
+                          // Sign Up button
                           Positioned(
                             left: 14,
                             top: 315,
-                            child: SizedBox(
-                              width: 123,
-                              height: 38,
-                              child: ElevatedButton(
-                                onPressed: () {
-                                  Navigator.pushNamed(context, ApppageRoutes.SigninRoute);
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Color(0xFF07076C),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(30),
-                                  ),
-                                  padding: EdgeInsets.zero,
+                            width: 123,
+                            height: 38,
+                            child: TextButton(
+                              onPressed: () {
+                                Navigator.pushNamed(
+                                  context,
+                                  ApppageRoutes.SignupRoute,
+                                );
+                              },
+                              style: TextButton.styleFrom(
+                                backgroundColor: Color(0xff07076C),
+                                foregroundColor: Colors.white,
+                                padding: EdgeInsets.zero,
+                                minimumSize: Size.zero,
+                                tapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius:
+                                  BorderRadius.circular(100),
                                 ),
-                                child: Text('Sign In', style: GoogleFonts.ibmPlexSerif(
-                                    fontSize: 20,
-                                    color: Colors.white,
-                                  ),
+                              ),
+                              child: Text(
+                                "SignUp",
+                                style: GoogleFonts.ibmPlexSans(
+                                  fontSize: 20,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w500,
+                                  fontStyle: FontStyle.italic,
                                 ),
                               ),
                             ),
                           ),
 
-                          // Full Name Field
+                          // Email field
                           Positioned(
                             left: 14,
-                            top: 390,
-                            child: SizedBox(
-                              width: 332,
-                              height: 52,
-                              child: SignupTextField(
-                                hintText: 'Full Name',
-                                prefixIcon: Icons.person_outline,
-                                controller: nameController,
+                            top: 415,
+                            width: 332,
+                            height: 52,
+                            child: SignupTextField(
+                              hintText: "Enter your Email",
+                              prefixIcon: Icons.email_outlined,
+                              controller: emailController,
+                            ),
+                          ),
+
+                          // Password field
+                          Positioned(
+                            left: 14,
+                            top: 493,
+                            width: 332,
+                            height: 52,
+                            child: SignupTextField(
+                              hintText: "Enter your Password",
+                              prefixIcon: Icons.lock_rounded,
+                              postfixIcon: Icons.remove_red_eye,
+                              obscureText: true,
+                              controller: passwordController,
+                            ),
+                          ),
+
+                          // Forgot password
+                          Positioned(
+                            right: 25,
+                            top: 558,
+                            child: TextButton(
+                              onPressed: () {
+                                Navigator.pushNamed(
+                                  context,
+                                  ApppageRoutes.ForgotRoute,
+                                );
+                              },
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: Size.zero,
+                                tapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                "Forgot password?",
+                                style: GoogleFonts.ibmPlexSans(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontStyle: FontStyle.italic,
+                                ),
                               ),
                             ),
                           ),
 
-                          // Email Field
-                          Positioned(
-                            left: 14,
-                            top: 458,
-                            child: SizedBox(
-                              width: 332,
-                              height: 52,
-                              child: SignupTextField(
-                                hintText: 'Email Address',
-                                prefixIcon: Icons.email_outlined,
-                                controller: emailController,
-                              ),
-                            ),
-                          ),
-
-                          // Password Field
-                          Positioned(
-                            left: 14,
-                            top: 526,
-                            child: SizedBox(
-                              width: 332,
-                              height: 52,
-                              child: SignupTextField(
-                                hintText: 'Password',
-                                prefixIcon: Icons.lock_rounded,
-                                postfixIcon: Icons.remove_red_eye,
-                                obscureText: true,
-                                controller: passwordController,
-                              ),
-                            ),
-                          ),
-
-                          // Main Sign Up Button
+                          // Sign In button
                           Positioned(
                             left: 101,
-                            top: 600,
+                            top: 587,
+                            width: 158,
+                            height: 48,
                             child: Container(
-                              width: 158,
-                              height: 48,
                               decoration: BoxDecoration(
-                                color: Color(0xFF07076C),
-                                borderRadius: BorderRadius.circular(30),
+                                color: Color(0xff07076C),
+                                borderRadius: BorderRadius.circular(40),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Color(0xFF143DF4).withOpacity(0.5),
-                                    blurRadius: 12,
-                                    offset: Offset(0, 4),
+                                    color: Color(0xff143DF4)
+                                        .withOpacity(0.3),
+                                    blurRadius: 15,
+                                    offset: Offset(0, 6),
                                   ),
                                 ],
                               ),
-                              child: ElevatedButton(
-                                onPressed: isLoading ? null : signupUser,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.transparent,
-                                  shadowColor: Colors.transparent,
+
+                              child: TextButton(
+                                onPressed:
+                                (isLoading || isGoogleLoading)
+                                    ? null
+                                    : signinUser,
+
+                                style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(30),
+                                    borderRadius:
+                                    BorderRadius.circular(40),
                                   ),
                                 ),
+
                                 child: isLoading
                                     ? SizedBox(
                                   width: 24,
@@ -349,41 +404,44 @@ class _SignupState extends State<Signup> {
                                   ),
                                 )
                                     : Text(
-                                  'Sign Up',
-                                  style: GoogleFonts.ibmPlexSerif(
+                                  "Sign In",
+                                  style: GoogleFonts.ibmPlexSans(
                                     fontSize: 24,
-                                    fontStyle: FontStyle.italic,
-                                    letterSpacing: 1.5,
+                                    fontWeight: FontWeight.w600,
                                     color: Colors.white,
+                                    letterSpacing: 1.5,
                                   ),
                                 ),
                               ),
                             ),
                           ),
 
-                          // Google Sign Up Button
+                          // Continue with Google button
                           Positioned(
                             left: 14,
-                            top: 670,
+                            top: 660,
+                            width: 332,
+                            height: 44,
                             child: Container(
-                              width: 332,
-                              height: 44,
                               decoration: BoxDecoration(
                                 color: Colors.white,
-                                borderRadius: BorderRadius.circular(30),
+                                borderRadius:
+                                BorderRadius.circular(199),
                               ),
 
                               child: TextButton(
-                                onPressed: (isGoogleLoading || isLoading)
+                                onPressed:
+                                (isGoogleLoading || isLoading)
                                     ? null
-                                    : signUpWithGoogle,
+                                    : signInWithGoogle,
 
                                 style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
                                   backgroundColor: Colors.transparent,
                                   foregroundColor: Colors.black,
-                                  padding: EdgeInsets.zero,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(30),
+                                    borderRadius:
+                                    BorderRadius.circular(199),
                                   ),
                                 ),
 
@@ -397,10 +455,12 @@ class _SignupState extends State<Signup> {
                                   ),
                                 )
                                     : Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisAlignment:
+                                  MainAxisAlignment.center,
                                   children: [
+
                                     SvgPicture.asset(
-                                      'assets/images/devicon_google.svg',
+                                      "assets/images/devicon_google.svg",
                                       width: 23,
                                       height: 23,
                                     ),
@@ -408,9 +468,12 @@ class _SignupState extends State<Signup> {
                                     SizedBox(width: 12),
 
                                     Text(
-                                      'Continue with Google',
-                                      style: GoogleFonts.ibmPlexSerif(
+                                      "Continue with Google",
+                                      textAlign: TextAlign.center,
+                                      style:
+                                      GoogleFonts.ibmPlexSans(
                                         fontSize: 19,
+                                        fontStyle: FontStyle.italic,
                                         color: Colors.black,
                                       ),
                                     ),
@@ -419,21 +482,28 @@ class _SignupState extends State<Signup> {
                               ),
                             ),
                           ),
+
+                          // Footer
                           Positioned(
                             top: 758,
                             left: 0,
                             right: 0,
                             child: Column(
                               children: [
-                                Text("© 2026 all rights reserved", style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
+                                Text(
+                                  "© 2026 all rights reserved",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                  ),
                                 ),
-                                ),
-                                Text("Made with ♡ by ZS Developer's", style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                ),
+
+                                Text(
+                                  "Made with ♡ by ZS Developer's",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                  ),
                                 ),
                               ],
                             ),
@@ -453,10 +523,8 @@ class _SignupState extends State<Signup> {
 
   @override
   void dispose() {
-    nameController.dispose();
     emailController.dispose();
     passwordController.dispose();
-
     super.dispose();
   }
 }

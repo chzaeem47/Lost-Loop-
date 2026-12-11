@@ -30,55 +30,110 @@ class CustomSearchBar extends StatelessWidget {
                         color: const Color(0xFFB5B5B5),
                         width: 2.5,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.20),
-                          blurRadius: 5,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
                     ),
-                    child: TextField(
-                      textAlignVertical: TextAlignVertical.center,
-                      decoration: InputDecoration(
-                        hintText: 'Search here',
-                        hintStyle: const TextStyle(
-                          fontSize: 15,
-                          color: Color(0xFF858585),
-                        ),
-                        contentPadding: EdgeInsets.only(
-                          left: searchWidth * 0.33,
-                        ),
-                        suffixIcon: Transform.translate(
-                          offset: const Offset(18, 0),
-                          child: Container(
-                            width: 78,
-                            height: 78,
-                            margin: const EdgeInsets.all(3),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF143DF4),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Center(
-                              child: SvgPicture.asset(
-                                'assets/images/search_icon.svg',
-                                width: 28,
-                                height: 28,
-                                colorFilter: const ColorFilter.mode(
-                                  Colors.white,
-                                  BlendMode.srcIn,
+                    child:
+                    Container(
+                      height: 64,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(40),
+
+                        // Soft raised surface
+                        color: const Color(0xFFF2F5FF),
+
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF143DF4).withValues(alpha: 0.13),
+                            blurRadius: 18,
+                            offset: const Offset(0, 6),
+                          ),
+                          BoxShadow(
+                            color: const Color(0xFFD5DFFF).withValues(alpha: 0.8),
+                            blurRadius: 8,
+                            offset: const Offset(2, 3),
+                          ),
+                        ],
+                      ),
+
+                      child: TextField(
+                        textAlignVertical: TextAlignVertical.center,
+
+                        decoration: InputDecoration(
+                          hintText: 'Search here',
+
+                          hintStyle: const TextStyle(
+                            fontSize: 15,
+                            color: Color(0xFF858585),
+                          ),
+
+                          contentPadding: EdgeInsets.only(
+                            left: searchWidth * 0.33,
+                          ),
+
+                          suffixIcon: Padding(
+                            padding: const EdgeInsets.all(3.5),
+                            child: Container(
+                              width: 52,
+                              height: 52,
+
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+
+                                // Inflated 3D blue bubble
+                                gradient: const RadialGradient(
+                                  center: Alignment(-0.1, -0.6),
+                                  radius: 1.5,
+                                  colors: [
+                                    Color(0xFF719DFF),
+                                    Color(0xFF143df4),
+                                    Color(0xFF143DF4),
+                                    Color(0xFF719DFF),
+                                  ],
+                                  stops: [0.0, 0.35, 0.72, 1.0],
+                                ),
+
+                                boxShadow: [
+                                  // Deep floating shadow
+                                  BoxShadow(
+                                    color: const Color(0xFF143DF4)
+                                        .withValues(alpha: 0.3),
+                                    blurRadius: 5,
+                                    spreadRadius: 1,
+                                    offset: const Offset(0, 5),
+                                  ),
+
+                                  // Soft lower depth
+                                  BoxShadow(
+                                    color: const Color(0xFF071D9B)
+                                        .withValues(alpha: 0.2),
+                                    blurRadius: 5,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+
+                              child: Center(
+                                child: SvgPicture.asset(
+                                  'assets/images/search_icon.svg',
+                                  width: 27,
+                                  height: 27,
+                                  colorFilter: const ColorFilter.mode(
+                                    Colors.white,
+                                    BlendMode.srcIn,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
+
+                          suffixIconConstraints: const BoxConstraints(
+                            minWidth: 60,
+                            minHeight: 60,
+                          ),
+
+                          border: InputBorder.none,
                         ),
-                        suffixIconConstraints: const BoxConstraints(
-                          minWidth: 86,
-                          minHeight: 86,
-                        ),
-                        border: InputBorder.none,
                       ),
-                    ),
+                    )
                   ),
                 ),
               ),
