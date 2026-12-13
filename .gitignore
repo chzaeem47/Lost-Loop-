@@ -103,3 +103,4 @@ desktop.ini
 serviceAccountKey.json
 google-services.json
 GoogleService-Info.plist
+/android/secrets.properties
