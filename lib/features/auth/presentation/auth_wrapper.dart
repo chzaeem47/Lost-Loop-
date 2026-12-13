@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:semes_project/screens/Home.dart';
-import 'package:semes_project/screens/Splash.dart';
+import 'package:semes_project/features/auth/presentation/splash/splash_screen.dart';
 
 class AuthWrapper extends StatelessWidget {
   const AuthWrapper({super.key});
