@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:semes_project/core/services/location_service.dart';
 import 'package:semes_project/features/listings/services/item_card.dart';
 import 'package:semes_project/features/location/location_picker_screen.dart';
@@ -342,15 +343,28 @@ class _HomeState extends State<Home> {
 
             const SizedBox(height: 22),
             ElevatedButton(
-              onPressed: () {
-                Navigator.push(
+              onPressed: () async {
+
+                final LatLng? selectedLocation =
+                await Navigator.push<LatLng>(
                   context,
                   MaterialPageRoute(
                     builder: (_) => const LocationPickerScreen(),
                   ),
                 );
+
+                if (selectedLocation != null) {
+                  debugPrint(
+                    'Confirmed Latitude: ${selectedLocation.latitude}',
+                  );
+
+                  debugPrint(
+                    'Confirmed Longitude: ${selectedLocation.longitude}',
+                  );
+                }
               },
-              child: const Text('Test Google Maps'),
+
+              child: const Text('Test Location Picker'),
             ),
 
             // Latest Listing Section Header

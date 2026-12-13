@@ -2,10 +2,17 @@
 import 'package:geolocator/geolocator.dart';
 
 class LocationService {
+
+  // COMSATS Sahiwal reference coordinates.
+  static const double campusLatitude = 30.641621;
+  static const double campusLongitude = 73.149107;
+
+  // Allowed radius in meters.
+  static const double campusRadius = 1000.0;
+
   // Retrieve the user's current GPS position.
   Future<Position> getCurrentLocation() async {
 
-    // 1. Check whether location services are enabled.
     final bool serviceEnabled =
     await Geolocator.isLocationServiceEnabled();
 
@@ -15,23 +22,19 @@ class LocationService {
       );
     }
 
-    // 2. Check the existing location permission.
     LocationPermission permission =
     await Geolocator.checkPermission();
 
-    // 3. Request permission if it has not been granted.
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
 
-    // 4. Handle denied permission.
     if (permission == LocationPermission.denied) {
       throw Exception(
         'Location permission was denied.',
       );
     }
 
-    // 5. Handle permanently denied permission.
     if (permission == LocationPermission.deniedForever) {
       throw Exception(
         'Location permission is permanently denied. '
@@ -39,7 +42,6 @@ class LocationService {
       );
     }
 
-    // 6. Ensure a usable permission was granted.
     if (permission != LocationPermission.whileInUse &&
         permission != LocationPermission.always) {
       throw Exception(
@@ -47,7 +49,6 @@ class LocationService {
       );
     }
 
-    // 7. Retrieve the current position.
     return await Geolocator.getCurrentPosition(
       locationSettings: const LocationSettings(
         accuracy: LocationAccuracy.high,
@@ -79,5 +80,40 @@ class LocationService {
       endLatitude,
       endLongitude,
     );
+  }
+
+  // Calculate distance from COMSATS.
+  double distanceFromCampus({
+    required double latitude,
+    required double longitude,
+  }) {
+    return calculateDistance(
+      startLatitude: campusLatitude,
+      startLongitude: campusLongitude,
+      endLatitude: latitude,
+      endLongitude: longitude,
+    );
+  }
+
+  // Validate the selected location.
+  bool isWithinCampusRange({
+    required double latitude,
+    required double longitude,
+  }) {
+    if (!latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180) {
+      return false;
+    }
+
+    final distance = distanceFromCampus(
+      latitude: latitude,
+      longitude: longitude,
+    );
+
+    return distance <= campusRadius;
   }
 }
