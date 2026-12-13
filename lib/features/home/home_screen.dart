@@ -1,4 +1,5 @@
 import 'package:semes_project/features/search/search_screen.dart';
+import 'package:semes_project/features/search/recent_search_service.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -298,6 +299,15 @@ class _HomeState extends State<Home> {
             CustomSearchBar(
               controller: _searchController,
               onChanged: _onSearchChanged,
+              onSubmitted: (value) async {
+                final uid = FirebaseAuth.instance.currentUser?.uid;
+                if (uid == null) return;
+                try {
+                  await RecentSearchService.instance.save(uid, value, _searchService.normalizeText(value));
+                } catch (_) {
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to save recent search')));
+                }
+              },
             ),
 
             const SizedBox(height: 16),

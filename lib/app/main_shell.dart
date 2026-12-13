@@ -17,11 +17,19 @@ class _MainShellState extends State<MainShell> {
   late int _index;
   final Map<int, Widget> _pages = {};
   int _searchVersion = 0;
+  final ValueNotifier<int> _activeTab = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    _activeTab.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
     _index = widget.initialIndex.clamp(0, 4).toInt();
+    _activeTab.value = _index;
     _pages[_index] = _buildPage(_index);
   }
 
@@ -30,7 +38,7 @@ class _MainShellState extends State<MainShell> {
       case 0:
         return Home(onOpenSearch: _openSearch);
       case 1:
-        return const SearchScreen(embedded: true);
+        return SearchScreen(embedded: true, activeTab: _activeTab);
       case 2:
         return Scaffold(
           appBar: AppBar(title: const Text('Matches'), automaticallyImplyLeading: false),
@@ -51,6 +59,7 @@ class _MainShellState extends State<MainShell> {
     setState(() {
       _pages.putIfAbsent(index, () => _buildPage(index));
       _index = index;
+      _activeTab.value = index;
     });
   }
 
@@ -60,10 +69,12 @@ class _MainShellState extends State<MainShell> {
       _pages[1] = SearchScreen(
         key: ValueKey(++_searchVersion),
         embedded: true,
+        activeTab: _activeTab,
         initialQuery: query,
         initialCategory: category,
       );
       _index = 1;
+      _activeTab.value = 1;
     });
   }
 

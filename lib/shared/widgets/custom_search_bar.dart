@@ -5,7 +5,8 @@ class CustomSearchBar extends StatelessWidget {
   final VoidCallback? onTap;
   final TextEditingController? controller;
   final ValueChanged<String>? onChanged;
-  const CustomSearchBar({super.key, this.onTap, this.controller, this.onChanged});
+  final ValueChanged<String>? onSubmitted;
+  const CustomSearchBar({super.key, this.onTap, this.controller, this.onChanged, this.onSubmitted});
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +62,10 @@ class CustomSearchBar extends StatelessWidget {
                           controller: controller,
                           onChanged: onChanged,
                           textInputAction: TextInputAction.search,
-                          onSubmitted: (_) => FocusScope.of(context).unfocus(),
+                          onSubmitted: (value) {
+                            FocusScope.of(context).unfocus();
+                            onSubmitted?.call(value);
+                          },
                           readOnly: onTap != null,
                           onTap: onTap,
                           textAlignVertical: TextAlignVertical.center,

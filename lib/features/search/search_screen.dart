@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'recent_search_service.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../listings/listing_model.dart';
@@ -9,9 +11,10 @@ import 'search_filters.dart';
 
 class SearchScreen extends StatefulWidget {
   final bool embedded;
+  final ValueNotifier<int>? activeTab;
   final String initialQuery;
   final String? initialCategory;
-  const SearchScreen({super.key, this.initialQuery = '', this.initialCategory, this.embedded = false});
+  const SearchScreen({super.key, this.initialQuery = '', this.initialCategory, this.embedded = false, this.activeTab});
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
@@ -28,6 +31,67 @@ class _SearchScreenState extends State<SearchScreen> {
   String? category;
   DateTimeRange? dates;
   Timer? debounce;
+  final history = RecentSearchService.instance;
+  List<String> recent = [];
+  bool historyBusy = false;
+  String? historyError;
+  late final StreamSubscription<User?> authSubscription;
+  String? historyUid;
+
+  void onTabChanged() {
+    if (widget.activeTab?.value == 1 && !historyBusy) unawaited(refreshHistory());
+  }
+
+  Future<void> refreshHistory() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (!mounted) return;
+    setState(() { historyUid = uid; recent = []; historyError = null; historyBusy = uid != null; });
+    if (uid == null) return;
+    try {
+      final values = await history.load(uid);
+      if (mounted && historyUid == uid) setState(() => recent = values);
+    } catch (_) {
+      if (mounted && historyUid == uid) setState(() => historyError = 'Unable to load recent searches');
+    } finally {
+      if (mounted && historyUid == uid) setState(() => historyBusy = false);
+    }
+  }
+
+  Future<void> changeHistory(Future<void> Function(String) operation) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || historyBusy) return;
+    setState(() { historyBusy = true; historyError = null; });
+    try {
+      await operation(uid);
+      final values = await history.load(uid);
+      if (mounted && historyUid == uid) setState(() => recent = values);
+    } catch (_) {
+      if (mounted && historyUid == uid) setState(() => historyError = 'Unable to update recent searches');
+    } finally {
+      if (mounted && historyUid == uid) setState(() => historyBusy = false);
+    }
+  }
+
+  void submitQuery(String value) {
+    debounce?.cancel();
+    setState(() => query = value);
+    FocusScope.of(context).unfocus();
+    unawaited(changeHistory((uid) => history.save(uid, value, service.normalizeText(value))));
+  }
+
+  Widget buildHistory() {
+    if (historyError != null) {
+      return Row(children: [Expanded(child: Text(historyError!)), TextButton(onPressed: historyBusy ? null : refreshHistory, child: const Text('Retry'))]);
+    }
+    if (recent.isEmpty) return const SizedBox.shrink();
+    return Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [const Expanded(child: Text('Recent searches', style: TextStyle(fontWeight: FontWeight.bold))), TextButton(onPressed: historyBusy ? null : () => changeHistory(history.clear), child: const Text('Clear all'))]),
+      SizedBox(height: 48, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: recent.length, separatorBuilder: (_, __) => const SizedBox(width: 8), itemBuilder: (context, index) {
+        final value = recent[index];
+        return InputChip(label: Text(value, overflow: TextOverflow.ellipsis), avatar: const Icon(Icons.history, size: 18), onPressed: historyBusy ? null : () { controller.text = value; submitQuery(value); }, onDeleted: historyBusy ? null : () => changeHistory((uid) => history.remove(uid, value)), deleteButtonTooltipMessage: 'Remove search');
+      })),
+    ]));
+  }
 
   @override
   void initState() {
@@ -36,6 +100,8 @@ class _SearchScreenState extends State<SearchScreen> {
     controller = TextEditingController(text: query);
     category = widget.initialCategory;
     stream = service.watchActiveListings();
+    widget.activeTab?.addListener(onTabChanged);
+    authSubscription = FirebaseAuth.instance.authStateChanges().listen((_) => refreshHistory());
   }
 
   void changeQuery(String value) {
@@ -62,6 +128,8 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void dispose() {
     debounce?.cancel();
+    widget.activeTab?.removeListener(onTabChanged);
+    authSubscription.cancel();
     controller.dispose();
     super.dispose();
   }
@@ -75,9 +143,10 @@ class _SearchScreenState extends State<SearchScreen> {
         Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: TextField(
           controller: controller, onChanged: changeQuery,
           textInputAction: TextInputAction.search,
-          onSubmitted: (value) { debounce?.cancel(); setState(() => query = value); },
+          onSubmitted: submitQuery,
           decoration: InputDecoration(hintText: 'Search lost or found items', prefixIcon: const Icon(Icons.search, color: blue), suffixIcon: IconButton(icon: const Icon(Icons.clear), onPressed: () { debounce?.cancel(); controller.clear(); setState(() => query = ''); }), border: OutlineInputBorder(borderRadius: BorderRadius.circular(30))),
         )),
+        if (controller.text.trim().isEmpty) buildHistory(),
         Wrap(spacing: 8, children: [
           for (final value in ['all', 'lost', 'found']) ChoiceChip(label: Text(value == 'all' ? 'All Items' : value == 'lost' ? 'Lost' : 'Found'), selected: (type ?? 'all') == value, onSelected: (_) => setState(() => type = value == 'all' ? null : value)),
         ]),
