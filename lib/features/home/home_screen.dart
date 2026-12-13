@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:semes_project/features/listings/services/item_card.dart';
 import 'package:semes_project/shared/widgets/custom_app_bar.dart';
 import 'package:semes_project/features/listings/create_listing/create_listing_screen.dart';
 import 'package:semes_project/features/listings/listing_details/listing_details_screen.dart';
 import 'package:semes_project/features/profile/profile_screen.dart';
 import 'package:semes_project/shared/widgets/custom_bottom_navigation.dart';
 import 'package:semes_project/features/home/widgets/action_card.dart';
-import 'package:semes_project/features/listings/widgets/item_card.dart';
 import 'package:semes_project/shared/widgets/custom_search_bar.dart';
 import 'package:semes_project/features/listings/listing_model.dart';
 import 'package:semes_project/features/listings/listing_service.dart';
