@@ -3,7 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:semes_project/routes/appPage_routes.dart';
+import 'package:semes_project/app/router/app_router.dart';
 import 'package:semes_project/custom_widgets/TextField.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:semes_project/services/user_service.dart';
@@ -41,7 +41,7 @@ class _SigninState extends State<Signin> {
 
       Navigator.pushNamedAndRemoveUntil(
         context,
-        ApppageRoutes.SplashRoute,
+        AppRouter.splashRoute,
             (route) => false,
       );
 
@@ -130,7 +130,7 @@ class _SigninState extends State<Signin> {
       // Navigate to AuthWrapper
       Navigator.pushNamedAndRemoveUntil(
         context,
-        ApppageRoutes.SplashRoute,
+        AppRouter.splashRoute,
             (route) => false,
       );
 
@@ -277,7 +277,7 @@ class _SigninState extends State<Signin> {
                               onPressed: () {
                                 Navigator.pushNamed(
                                   context,
-                                  ApppageRoutes.SignupRoute,
+                                  AppRouter.signupRoute,
                                 );
                               },
                               style: TextButton.styleFrom(
@@ -340,7 +340,7 @@ class _SigninState extends State<Signin> {
                               onPressed: () {
                                 Navigator.pushNamed(
                                   context,
-                                  ApppageRoutes.ForgotRoute,
+                                  AppRouter.forgotRoute,
                                 );
                               },
                               style: TextButton.styleFrom(

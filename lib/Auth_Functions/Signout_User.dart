@@ -2,7 +2,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:semes_project/routes/appPage_routes.dart';
+import 'package:semes_project/app/router/app_router.dart';
 
 /// Sign out from Google and Firebase.
 Future<void> signOutUser(BuildContext context) async {
@@ -22,7 +22,7 @@ Future<void> signOutUser(BuildContext context) async {
     // 3. Clear navigation stack and return to AuthWrapper
     Navigator.pushNamedAndRemoveUntil(
       context,
-      ApppageRoutes.SplashRoute,
+      AppRouter.splashRoute,
           (route) => false,
     );
 
