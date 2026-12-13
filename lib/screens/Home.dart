@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:semes_project/AppBar/AppBar.dart';
 import 'package:semes_project/screens/CreateListing.dart';
 import 'package:semes_project/screens/ListingDetails.dart';
-import 'package:semes_project/screens/Profile.dart';
+import 'package:semes_project/features/profile/presentation/profile_screen.dart';
 import 'package:semes_project/bottomNavigation/bottom_navigation.dart';
 import 'package:semes_project/custom_widgets/ActionCard.dart';
 import 'package:semes_project/custom_widgets/ItemCard.dart';

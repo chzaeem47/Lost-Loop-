@@ -4,12 +4,12 @@ import 'package:semes_project/AppBar/AppBar.dart';
 import 'package:semes_project/screens/Home.dart';
 import 'package:semes_project/bottomNavigation/bottom_navigation.dart';
 import 'package:semes_project/screens/MyListings.dart';
-import 'package:semes_project/services/user_service.dart';
+import 'package:semes_project/features/profile/data/services/user_service.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 
-import '../features/auth/presentation/actions/signout_action.dart';
+import '../../auth/presentation/actions/signout_action.dart';
 
 class Profile extends StatefulWidget {
   const Profile({super.key});

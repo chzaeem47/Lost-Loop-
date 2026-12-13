@@ -89,7 +89,7 @@ class UserService {
     // 5. Update Firebase Authentication profile picture.
     await user.updatePhotoURL(downloadURL);
 
-    // 6. Return the image URL to Profile.dart.
+    // 6. Return the image URL to profile_screen.dart.
     return downloadURL;
   }
 

@@ -6,7 +6,7 @@ import 'package:semes_project/app/router/app_router.dart';
 import 'package:semes_project/custom_widgets/TextField.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:semes_project/services/user_service.dart';
+import 'package:semes_project/features/profile/data/services/user_service.dart';
 
 class Signup extends StatefulWidget {
   @override

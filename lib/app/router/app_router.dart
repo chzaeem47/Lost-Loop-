@@ -3,7 +3,7 @@ import 'package:semes_project/features/auth/presentation/auth_wrapper.dart';
 import 'package:semes_project/features/auth/presentation/signup/signup_screen.dart';
 import 'package:semes_project/features/auth/presentation/signin/signin_screen.dart';
 import 'package:semes_project/features/auth/presentation/forgot_password/forgot_password_screen.dart';
-import 'package:semes_project/screens/Profile.dart';
+import 'package:semes_project/features/profile/presentation/profile_screen.dart';
 
 class AppRouter {
   AppRouter._();

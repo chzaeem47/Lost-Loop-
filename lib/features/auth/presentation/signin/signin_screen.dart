@@ -6,7 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:semes_project/app/router/app_router.dart';
 import 'package:semes_project/custom_widgets/TextField.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:semes_project/services/user_service.dart';
+import 'package:semes_project/features/profile/data/services/user_service.dart';
 
 class Signin extends StatefulWidget {
   @override
