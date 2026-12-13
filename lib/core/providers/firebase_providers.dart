@@ -17,3 +17,4 @@ final firestoreProvider = Provider<FirebaseFirestore>((ref) {
 final googleSignInProvider = Provider<GoogleSignIn>((ref) {
   return GoogleSignIn.instance;
 });
+
