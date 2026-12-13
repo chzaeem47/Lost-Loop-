@@ -2,7 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:semes_project/routes/appPage_routes.dart';
+import 'package:semes_project/app/router/app_router.dart';
 import 'package:semes_project/custom_widgets/TextField.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -53,7 +53,7 @@ class _SignupState extends State<Signup> {
 
       Navigator.pushNamedAndRemoveUntil(
         context,
-        ApppageRoutes.SplashRoute,
+        AppRouter.splashRoute,
         (route) => false,
       );
     } on FirebaseException catch (e) {
@@ -139,7 +139,7 @@ class _SignupState extends State<Signup> {
       // 7. Navigate to existing Splash route
       Navigator.pushNamedAndRemoveUntil(
         context,
-        ApppageRoutes.SplashRoute,
+        AppRouter.splashRoute,
             (route) => false,
       );
 
@@ -268,7 +268,7 @@ class _SignupState extends State<Signup> {
                                 onPressed: () {
                                   Navigator.pushNamed(
                                     context,
-                                    ApppageRoutes.SigninRoute,
+                                    AppRouter.signinRoute,
                                   );
                                 },
                                 style: ElevatedButton.styleFrom(
