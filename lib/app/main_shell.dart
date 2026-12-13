@@ -1,0 +1,92 @@
+import 'package:flutter/material.dart';
+import '../features/home/home_screen.dart';
+import '../features/search/search_screen.dart';
+import '../features/profile/profile_screen.dart';
+import '../features/listings/my_listings/my_listings_screen.dart';
+import '../shared/widgets/custom_bottom_navigation.dart';
+
+class MainShell extends StatefulWidget {
+  final int initialIndex;
+  const MainShell({super.key, this.initialIndex = 0});
+
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  late int _index;
+  final Map<int, Widget> _pages = {};
+  int _searchVersion = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = widget.initialIndex.clamp(0, 4).toInt();
+    _pages[_index] = _buildPage(_index);
+  }
+
+  Widget _buildPage(int index) {
+    switch (index) {
+      case 0:
+        return Home(onOpenSearch: _openSearch);
+      case 1:
+        return const SearchScreen(embedded: true);
+      case 2:
+        return Scaffold(
+          appBar: AppBar(title: const Text('Matches'), automaticallyImplyLeading: false),
+          body: const Center(child: Text('Matches coming soon')),
+        );
+      case 3:
+        return const MyListings(embedded: true);
+      case 4:
+        return Profile(onOpenMyListings: () => _selectTab(3));
+      default:
+        throw ArgumentError.value(index);
+    }
+  }
+
+  void _selectTab(int index) {
+    if (index == _index || index < 0 || index > 4) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _pages.putIfAbsent(index, () => _buildPage(index));
+      _index = index;
+    });
+  }
+
+  void _openSearch(String query, String? category) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _pages[1] = SearchScreen(
+        key: ValueKey(++_searchVersion),
+        embedded: true,
+        initialQuery: query,
+        initialCategory: category,
+      );
+      _index = 1;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: _index == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _index != 0) _selectTab(0);
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _index,
+          children: List.generate(5, (index) => TickerMode(
+            enabled: index == _index,
+            child: _pages[index] ?? const SizedBox.shrink(),
+          )),
+        ),
+        bottomNavigationBar: CustomBottomNavigation(
+          selectedIndex: _index,
+          onTabSelected: _selectTab,
+        ),
+      ),
+    );
+  }
+}

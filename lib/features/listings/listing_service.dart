@@ -1,9 +1,20 @@
+import 'package:semes_project/core/services/location_service.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:semes_project/features/listings/listing_model.dart';
 
 class ListingService {
+  final LocationService _locationService = LocationService();
+
+  void _validateListingLocation(ListingModel listing) {
+    final lat = listing.latitude;
+    final lng = listing.longitude;
+    if (lat == null || lng == null || !_locationService.isWithinCampusRange(latitude: lat, longitude: lng)) {
+      throw Exception('Please capture a valid campus location.');
+    }
+  }
+
 
   List<String> generateSearchKeywords(
       String title,
@@ -67,6 +78,8 @@ class ListingService {
             listing.imagePublicIds.length) {
       throw Exception('Invalid listing images');
     }
+
+    _validateListingLocation(listing);
 
     // Generate a unique document ID.
     final document = _listings.doc();
@@ -214,6 +227,8 @@ class ListingService {
       throw Exception('Incident date cannot be in the future');
     }
 
+    _validateListingLocation(listing);
+
     // 10. PREPARE SEARCH KEYWORDS
     final keywords = generateSearchKeywords(
       title,
@@ -234,6 +249,8 @@ class ListingService {
       'category': listing.category,
 
       'location': location,
+      'latitude': listing.latitude,
+      'longitude': listing.longitude,
 
       'incidentDate': Timestamp.fromDate(
         listing.incidentDate,
@@ -423,4 +440,5 @@ class ListingService {
 
 
 }
+
 

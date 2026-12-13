@@ -1,5 +1,6 @@
-import 'dart:io';
 import 'package:geolocator/geolocator.dart';
+import 'package:semes_project/core/services/location_service.dart';
+import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'create_listing_actions.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ class CreateListing extends StatefulWidget {
 }
 
 class _CreateListingState extends State<CreateListing> {
+
   // Theme colors
   static const Color primaryColor = Color(0xFF07076C);
   static const Color secondaryColor = Color(0xFF143DF4);
@@ -41,9 +43,7 @@ class _CreateListingState extends State<CreateListing> {
     descriptionController.text = listing.description;
     locationController.text = listing.location;
     selectedType = listing.type;
-    selectedCategory = categories.contains(listing.category)
-        ? listing.category
-        : null;
+    selectedCategory = categories.contains(listing.category) ? listing.category : null;
     selectedDate = listing.incidentDate;
     existingImageUrls.addAll(listing.imageUrls);
     existingImagePublicIds.addAll(listing.imagePublicIds);
@@ -63,28 +63,77 @@ class _CreateListingState extends State<CreateListing> {
   bool isPickingImages = false;
 
   bool isPublishing = false;
-  // GPS location state
   bool isGettingLocation = false;
-
   Position? capturedPosition;
-
   String? locationError;
 
-  bool get hasCapturedLocation => capturedPosition != null;
+  double? get listingLatitude => capturedPosition?.latitude ?? widget.existingListing?.latitude;
+  double? get listingLongitude => capturedPosition?.longitude ?? widget.existingListing?.longitude;
+  bool get hasCapturedLocation {
+    final lat = listingLatitude;
+    final lng = listingLongitude;
+    return lat != null && lng != null && LocationService().isWithinCampusRange(latitude: lat, longitude: lng);
+  }
+
+  Future<void> getCurrentLocation() async {
+    if (isGettingLocation || isPublishing || isPickingImages) return;
+    setState(() { isGettingLocation = true; locationError = null; });
+    try {
+      final position = await _actions.captureCurrentLocation();
+      if (!mounted) return;
+      setState(() => capturedPosition = position);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        capturedPosition = null;
+        locationError = e.toString().replaceFirst('Exception: ', '');
+      });
+    } finally {
+      if (mounted) setState(() => isGettingLocation = false);
+    }
+  }
+
+  Widget buildLocationCaptureSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(width: double.infinity, height: 52,
+          child: OutlinedButton.icon(
+            onPressed: isGettingLocation || isPublishing || isPickingImages ? null : getCurrentLocation,
+            icon: isGettingLocation ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(hasCapturedLocation ? Icons.refresh : Icons.my_location),
+            label: Text(isGettingLocation ? 'Getting Location...' : hasCapturedLocation ? 'Refresh Current Location' : 'Get Current Location'),
+            style: OutlinedButton.styleFrom(foregroundColor: secondaryColor, side: const BorderSide(color: secondaryColor), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (locationError != null)
+          Text(locationError!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+        if (!isGettingLocation && hasCapturedLocation)
+          Row(children: [const Icon(Icons.check_circle, color: Colors.green, size: 19), const SizedBox(width: 7), Expanded(child: Text(capturedPosition != null ? 'Location captured successfully' : 'Using previously saved campus location', style: const TextStyle(color: Colors.green, fontSize: 13)))]),
+        if (!isGettingLocation && !hasCapturedLocation && locationError == null)
+          const Text('Capture your location within 1 km of COMSATS.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+      ],
+    );
+  }
+
 
   int uploadedImages = 0;
 
   String publishingMessage = '';
 
   // Form key
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final GlobalKey<FormState> _formKey =
+  GlobalKey<FormState>();
 
   // Text controllers
-  final TextEditingController titleController = TextEditingController();
+  final TextEditingController titleController =
+  TextEditingController();
 
-  final TextEditingController descriptionController = TextEditingController();
+  final TextEditingController descriptionController =
+  TextEditingController();
 
-  final TextEditingController locationController = TextEditingController();
+  final TextEditingController locationController =
+  TextEditingController();
 
   // Selected values
   String selectedType = 'lost';
@@ -104,159 +153,9 @@ class _CreateListingState extends State<CreateListing> {
     'Other',
   ];
 
-  Widget buildLocationCaptureSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-
-      children: [
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-
-          child: OutlinedButton.icon(
-            onPressed: isGettingLocation || isPublishing || isPickingImages
-                ? null
-                : getCurrentLocation,
-
-            icon: isGettingLocation
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: secondaryColor,
-                    ),
-                  )
-                : Icon(
-                    hasCapturedLocation ? Icons.refresh : Icons.my_location,
-                    size: 21,
-                  ),
-
-            label: Text(
-              isGettingLocation
-                  ? 'Getting Location...'
-                  : hasCapturedLocation
-                  ? 'Refresh Current Location'
-                  : 'Get Current Location',
-
-              style: GoogleFonts.ibmPlexSans(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-
-            style: OutlinedButton.styleFrom(
-              foregroundColor: secondaryColor,
-
-              backgroundColor: secondaryColor.withValues(alpha: 0.04),
-
-              side: const BorderSide(color: secondaryColor, width: 1.3),
-
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 10),
-
-        // SUCCESS STATE
-        if (hasCapturedLocation)
-          const Row(
-            children: [
-              Icon(Icons.check_circle, color: Colors.green, size: 19),
-
-              SizedBox(width: 7),
-
-              Expanded(
-                child: Text(
-                  'Location captured successfully',
-                  style: TextStyle(
-                    color: Colors.green,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
-          )
-        // ERROR STATE
-        else if (locationError != null)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-
-            children: [
-              const Icon(Icons.error_outline, color: Colors.red, size: 19),
-
-              const SizedBox(width: 7),
-
-              Expanded(
-                child: Text(
-                  locationError!,
-                  style: const TextStyle(color: Colors.red, fontSize: 13),
-                ),
-              ),
-            ],
-          )
-        // INITIAL STATE
-        else
-          const Text(
-            'Capture your location within 1 km of COMSATS.',
-            style: TextStyle(color: Colors.black54, fontSize: 12),
-          ),
-      ],
-    );
-  }
-
-  Future<void> getCurrentLocation() async {
-    // Prevent duplicate requests.
-    if (isGettingLocation || isPublishing || isPickingImages) {
-      return;
-    }
-
-    // Start loading and clear previous results.
-    setState(() {
-      isGettingLocation = true;
-      capturedPosition = null;
-      locationError = null;
-    });
-
-    try {
-      final position = await _actions.captureCurrentLocation();
-
-      if (!mounted) return;
-
-      // Store the validated position.
-      setState(() {
-        capturedPosition = position;
-      });
-
-      // Temporary debugging for testing.
-      debugPrint('Captured Latitude: ${position.latitude}');
-
-      debugPrint('Captured Longitude: ${position.longitude}');
-
-      debugPrint('GPS Accuracy: ${position.accuracy} meters');
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        capturedPosition = null;
-
-        locationError = e.toString().replaceFirst('Exception: ', '');
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          isGettingLocation = false;
-        });
-      }
-    }
-  }
-
   // DATE PICKER
   Future<void> selectDate() async {
+
     final DateTime? pickedDate = await showDatePicker(
       context: context,
       initialDate: selectedDate ?? DateTime.now(),
@@ -274,15 +173,21 @@ class _CreateListingState extends State<CreateListing> {
   // FORM VALIDATION
 
   Future<void> publishListing() async {
+
     // Prevent duplicate submissions
-    if (isPublishing ||
-        isPickingImages ||
-        isGettingLocation) {
+    if (isPublishing || isPickingImages || isGettingLocation) {
       return;
     }
 
     // Validate form
     if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    final latitude = listingLatitude;
+    final longitude = listingLongitude;
+    if (latitude == null || longitude == null || !hasCapturedLocation) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please capture a valid campus location.'), backgroundColor: Colors.red));
       return;
     }
 
@@ -317,12 +222,9 @@ class _CreateListingState extends State<CreateListing> {
       );
       return;
     }
-    if (totalImages > maxImages ||
-        existingImageUrls.length != existingImagePublicIds.length) {
+    if (totalImages > maxImages || existingImageUrls.length != existingImagePublicIds.length) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Invalid images. Please check your photos.'),
-        ),
+        const SnackBar(content: Text('Invalid images. Please check your photos.')),
       );
       return;
     }
@@ -348,30 +250,23 @@ class _CreateListingState extends State<CreateListing> {
     });
 
     try {
-      await _actions.publish(
-        ownerId: user.uid,
-        original: original,
-        title: title,
-        description: description,
-        location: location,
-        category: category,
-        type: type,
-        incidentDate: incidentDate,
-        images: images,
-        retainedUrls: retainedUrls,
-        retainedIds: retainedIds,
-        isActive: () => mounted,
-        onMessage: (message) {
-          if (mounted) setState(() => publishingMessage = message);
-        },
-        onProgress: (completed, total) {
-          if (!mounted) return;
-          setState(() {
-            uploadedImages = completed;
-            publishingMessage = 'Uploading images: $completed/$total';
+
+      await _actions.publish(ownerId: user.uid, original: original,
+          title: title, description: description, location: location,
+          latitude: latitude, longitude: longitude,
+          category: category, type: type, incidentDate: incidentDate,
+          images: images, retainedUrls: retainedUrls, retainedIds: retainedIds,
+          isActive: () => mounted,
+          onMessage: (message) {
+            if (mounted) setState(() => publishingMessage = message);
+          },
+          onProgress: (completed, total) {
+            if (!mounted) return;
+            setState(() {
+              uploadedImages = completed;
+              publishingMessage = 'Uploading images: $completed/$total';
+            });
           });
-        },
-      );
 
       if (!mounted) return;
 
@@ -379,9 +274,7 @@ class _CreateListingState extends State<CreateListing> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            isEditMode
-                ? 'Listing updated successfully!'
-                : 'Listing published successfully!',
+            isEditMode ? 'Listing updated successfully!' : 'Listing published successfully!',
           ),
           backgroundColor: Colors.green,
         ),
@@ -395,7 +288,9 @@ class _CreateListingState extends State<CreateListing> {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
       Navigator.pop(context, true);
+
     } catch (e) {
+
       debugPrint('PUBLISH LISTING ERROR: $e');
 
       if (!mounted) return;
@@ -403,14 +298,14 @@ class _CreateListingState extends State<CreateListing> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            isEditMode
-                ? 'Unable to update listing. Please try again.'
-                : 'Unable to publish listing. Please try again.',
+            isEditMode ? 'Unable to update listing. Please try again.' : 'Unable to publish listing. Please try again.',
           ),
           backgroundColor: Colors.red,
         ),
       );
+
     } finally {
+
       if (mounted) {
         setState(() {
           isPublishing = false;
@@ -437,32 +332,50 @@ class _CreateListingState extends State<CreateListing> {
   }
 
   // REUSABLE INPUT DECORATION
-  InputDecoration fieldDecoration(String hint, IconData icon) {
+  InputDecoration fieldDecoration(
+      String hint,
+      IconData icon,
+      ) {
     return InputDecoration(
       hintText: hint,
-      prefixIcon: Icon(icon, color: secondaryColor),
+      prefixIcon: Icon(
+        icon,
+        color: secondaryColor,
+      ),
       filled: true,
       fillColor: Colors.grey.shade50,
 
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey.shade300),
+        borderSide: BorderSide(
+          color: Colors.grey.shade300,
+        ),
       ),
 
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey.shade300),
+        borderSide: BorderSide(
+          color: Colors.grey.shade300,
+        ),
       ),
 
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: secondaryColor, width: 1.5),
+        borderSide: const BorderSide(
+          color: secondaryColor,
+          width: 1.5,
+        ),
       ),
     );
   }
 
   // LOST / FOUND BUTTON
-  Widget typeButton(String type, String label, IconData icon) {
+  Widget typeButton(
+      String type,
+      String label,
+      IconData icon,
+      ) {
+
     final bool isSelected = selectedType == type;
 
     return Expanded(
@@ -475,22 +388,33 @@ class _CreateListingState extends State<CreateListing> {
 
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 15),
+          padding: const EdgeInsets.symmetric(
+            vertical: 15,
+          ),
 
           decoration: BoxDecoration(
-            color: isSelected ? secondaryColor : Colors.grey.shade100,
+            color: isSelected
+                ? secondaryColor
+                : Colors.grey.shade100,
 
             borderRadius: BorderRadius.circular(12),
 
             border: Border.all(
-              color: isSelected ? secondaryColor : Colors.grey.shade300,
+              color: isSelected
+                  ? secondaryColor
+                  : Colors.grey.shade300,
             ),
           ),
 
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: isSelected ? Colors.white : primaryColor),
+              Icon(
+                icon,
+                color: isSelected
+                    ? Colors.white
+                    : primaryColor,
+              ),
 
               const SizedBox(width: 8),
 
@@ -499,7 +423,9 @@ class _CreateListingState extends State<CreateListing> {
                 style: GoogleFonts.tinos(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  color: isSelected ? Colors.white : primaryColor,
+                  color: isSelected
+                      ? Colors.white
+                      : primaryColor,
                 ),
               ),
             ],
@@ -511,11 +437,14 @@ class _CreateListingState extends State<CreateListing> {
 
   //PUBLISH ITEMS PROGRESSING
   Widget buildPublishingOverlay() {
+
     return Positioned.fill(
+
       child: Container(
         color: Colors.black54,
 
         child: Center(
+
           child: Container(
             width: 280,
             padding: const EdgeInsets.all(25),
@@ -529,7 +458,10 @@ class _CreateListingState extends State<CreateListing> {
               mainAxisSize: MainAxisSize.min,
 
               children: [
-                const CircularProgressIndicator(color: secondaryColor),
+
+                const CircularProgressIndicator(
+                  color: secondaryColor,
+                ),
 
                 const SizedBox(height: 20),
 
@@ -549,14 +481,19 @@ class _CreateListingState extends State<CreateListing> {
                   publishingMessage,
                   textAlign: TextAlign.center,
 
-                  style: const TextStyle(fontSize: 14, color: Colors.grey),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey,
+                  ),
                 ),
 
                 if (selectedImages.isNotEmpty) ...[
+
                   const SizedBox(height: 20),
 
                   LinearProgressIndicator(
-                    value: uploadedImages / selectedImages.length,
+                    value: uploadedImages /
+                        selectedImages.length,
 
                     color: secondaryColor,
                     backgroundColor: Colors.grey.shade200,
@@ -566,7 +503,7 @@ class _CreateListingState extends State<CreateListing> {
 
                   Text(
                     '$uploadedImages/'
-                    '${selectedImages.length} images uploaded',
+                        '${selectedImages.length} images uploaded',
                   ),
                 ],
 
@@ -574,7 +511,10 @@ class _CreateListingState extends State<CreateListing> {
 
                 const Text(
                   'Please wait...',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey,
+                  ),
                 ),
               ],
             ),
@@ -587,7 +527,9 @@ class _CreateListingState extends State<CreateListing> {
   //CROP IMAGE FUNCTION
   //IMAGE PICK FROM GALLERY
   Future<void> pickImagesFromGallery() async {
-    if (isPublishing || isPickingImages || totalImages >= maxImages) {
+
+    if (isPublishing || isPickingImages ||
+        totalImages >= maxImages) {
       return;
     }
 
@@ -596,18 +538,24 @@ class _CreateListingState extends State<CreateListing> {
     });
 
     try {
-      final int remainingSlots = maxImages - totalImages;
 
-      final List<XFile> pickedImages = await _actions.pickGallery();
+      final int remainingSlots =
+          maxImages - totalImages;
+
+      final List<XFile> pickedImages =
+      await _actions.pickGallery();
 
       if (!mounted || pickedImages.isEmpty) {
         return;
       }
 
-      for (final image in pickedImages.take(remainingSlots)) {
+      for (final image
+      in pickedImages.take(remainingSlots)) {
+
         if (!mounted) return;
 
-        final File? croppedImage = await _actions.cropListingImage(image.path);
+        final File? croppedImage =
+        await _actions.cropListingImage(image.path);
 
         if (!mounted) return;
 
@@ -618,14 +566,20 @@ class _CreateListingState extends State<CreateListing> {
         }
       }
 
-      if (pickedImages.length > remainingSlots && mounted) {
+      if (pickedImages.length > remainingSlots &&
+          mounted) {
+
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('You can add a maximum of $maxImages images'),
+            content: Text(
+              'You can add a maximum of $maxImages images',
+            ),
           ),
         );
       }
+
     } catch (e) {
+
       debugPrint('GALLERY IMAGE ERROR: $e');
 
       if (!mounted) return;
@@ -636,7 +590,9 @@ class _CreateListingState extends State<CreateListing> {
           backgroundColor: Colors.red,
         ),
       );
+
     } finally {
+
       if (mounted) {
         setState(() {
           isPickingImages = false;
@@ -647,7 +603,9 @@ class _CreateListingState extends State<CreateListing> {
 
   //CAPTURE IMG FROM CAMERA
   Future<void> takeListingPhoto() async {
-    if (isPublishing || isPickingImages || totalImages >= maxImages) {
+
+    if (isPublishing || isPickingImages ||
+        totalImages >= maxImages) {
       return;
     }
 
@@ -656,15 +614,16 @@ class _CreateListingState extends State<CreateListing> {
     });
 
     try {
-      final XFile? pickedImage = await _actions.takePhoto();
+
+      final XFile? pickedImage =
+      await _actions.takePhoto();
 
       if (pickedImage == null || !mounted) {
         return;
       }
 
-      final File? croppedImage = await _actions.cropListingImage(
-        pickedImage.path,
-      );
+      final File? croppedImage =
+      await _actions.cropListingImage(pickedImage.path);
 
       if (croppedImage == null || !mounted) {
         return;
@@ -673,7 +632,9 @@ class _CreateListingState extends State<CreateListing> {
       setState(() {
         selectedImages.add(croppedImage);
       });
+
     } catch (e) {
+
       debugPrint('CAMERA IMAGE ERROR: $e');
 
       if (!mounted) return;
@@ -684,7 +645,9 @@ class _CreateListingState extends State<CreateListing> {
           backgroundColor: Colors.red,
         ),
       );
+
     } finally {
+
       if (mounted) {
         setState(() {
           isPickingImages = false;
@@ -695,7 +658,9 @@ class _CreateListingState extends State<CreateListing> {
 
   //BOTTOM POPUP FOR DIFF ACTION SELECTION OF IMAGES
   void showImageOptions() {
-    if (isPublishing || isPickingImages || totalImages >= maxImages) {
+
+    if (isPublishing || isPickingImages ||
+        totalImages >= maxImages) {
       return;
     }
 
@@ -705,10 +670,13 @@ class _CreateListingState extends State<CreateListing> {
       backgroundColor: Colors.white,
 
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(25),
+        ),
       ),
 
       builder: (sheetContext) {
+
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -717,6 +685,7 @@ class _CreateListingState extends State<CreateListing> {
               mainAxisSize: MainAxisSize.min,
 
               children: [
+
                 Text(
                   'Add Item Photos',
                   style: GoogleFonts.tinos(
@@ -734,7 +703,9 @@ class _CreateListingState extends State<CreateListing> {
                     color: secondaryColor,
                   ),
 
-                  title: const Text('Choose from gallery'),
+                  title: const Text(
+                    'Choose from gallery',
+                  ),
 
                   onTap: () {
                     Navigator.pop(sheetContext);
@@ -765,6 +736,7 @@ class _CreateListingState extends State<CreateListing> {
 
   //IMAGE REMOVAL
   void removeImage(int index) {
+
     if (isPickingImages || isPublishing) return;
 
     setState(() {
@@ -774,14 +746,18 @@ class _CreateListingState extends State<CreateListing> {
 
   //REUSABLE IMAGE PICKER WIDGET
   Widget buildImageSection() {
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
 
       children: [
+
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          mainAxisAlignment:
+          MainAxisAlignment.spaceBetween,
 
           children: [
+
             fieldLabel('Item Photos'),
 
             Text(
@@ -802,6 +778,7 @@ class _CreateListingState extends State<CreateListing> {
           runSpacing: 10,
 
           children: [
+
             // DISPLAY RETAINED CLOUDINARY IMAGES
             ...List.generate(existingImageUrls.length, (index) {
               return Stack(
@@ -826,19 +803,14 @@ class _CreateListingState extends State<CreateListing> {
                     right: 4,
                     child: GestureDetector(
                       onTap: isPickingImages || isPublishing
-                          ? null
-                          : () => removeExistingImage(index),
+                          ? null : () => removeExistingImage(index),
                       child: Container(
                         padding: const EdgeInsets.all(5),
                         decoration: const BoxDecoration(
                           color: Colors.black54,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
-                          Icons.close,
-                          color: Colors.white,
-                          size: 17,
-                        ),
+                        child: const Icon(Icons.close, color: Colors.white, size: 17),
                       ),
                     ),
                   ),
@@ -847,52 +819,63 @@ class _CreateListingState extends State<CreateListing> {
             }),
 
             // DISPLAY SELECTED IMAGES
-            ...List.generate(selectedImages.length, (index) {
-              return Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+            ...List.generate(
+              selectedImages.length,
+                  (index) {
 
-                    child: Image.file(
-                      selectedImages[index],
-                      width: 95,
-                      height: 110,
-                      fit: BoxFit.cover,
+                return Stack(
+                  children: [
+
+                    ClipRRect(
+                      borderRadius:
+                      BorderRadius.circular(12),
+
+                      child: Image.file(
+                        selectedImages[index],
+                        width: 95,
+                        height: 110,
+                        fit: BoxFit.cover,
+                      ),
                     ),
-                  ),
 
-                  // REMOVE IMAGE BUTTON
-                  Positioned(
-                    top: 4,
-                    right: 4,
+                    // REMOVE IMAGE BUTTON
+                    Positioned(
+                      top: 4,
+                      right: 4,
 
-                    child: GestureDetector(
-                      onTap: isPickingImages ? null : () => removeImage(index),
+                      child: GestureDetector(
+                        onTap: isPickingImages
+                            ? null
+                            : () => removeImage(index),
 
-                      child: Container(
-                        padding: const EdgeInsets.all(5),
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
 
-                        decoration: const BoxDecoration(
-                          color: Colors.black54,
-                          shape: BoxShape.circle,
-                        ),
+                          decoration: const BoxDecoration(
+                            color: Colors.black54,
+                            shape: BoxShape.circle,
+                          ),
 
-                        child: const Icon(
-                          Icons.close,
-                          color: Colors.white,
-                          size: 17,
+                          child: const Icon(
+                            Icons.close,
+                            color: Colors.white,
+                            size: 17,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              );
-            }),
+                  ],
+                );
+              },
+            ),
 
             // ADD MORE IMAGES BUTTON
             if (totalImages < maxImages)
+
               InkWell(
-                onTap: isPickingImages ? null : showImageOptions,
+                onTap: isPickingImages
+                    ? null
+                    : showImageOptions,
 
                 borderRadius: BorderRadius.circular(12),
 
@@ -903,18 +886,24 @@ class _CreateListingState extends State<CreateListing> {
                   decoration: BoxDecoration(
                     color: const Color(0xFFF5F7FF),
 
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius:
+                    BorderRadius.circular(12),
 
                     border: Border.all(
-                      color: secondaryColor.withValues(alpha: 0.4),
+                      color: secondaryColor.withValues(
+                        alpha: 0.4,
+                      ),
                     ),
                   ),
 
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisAlignment:
+                    MainAxisAlignment.center,
 
                     children: [
+
                       if (isPickingImages)
+
                         const SizedBox(
                           width: 25,
                           height: 25,
@@ -924,7 +913,9 @@ class _CreateListingState extends State<CreateListing> {
                             color: secondaryColor,
                           ),
                         )
+
                       else ...[
+
                         const Icon(
                           Icons.add_photo_alternate_outlined,
                           size: 32,
@@ -935,7 +926,10 @@ class _CreateListingState extends State<CreateListing> {
 
                         const Text(
                           'Add Photo',
-                          style: TextStyle(color: secondaryColor, fontSize: 12),
+                          style: TextStyle(
+                            color: secondaryColor,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ],
@@ -949,7 +943,10 @@ class _CreateListingState extends State<CreateListing> {
 
         const Text(
           'You can upload up to $maxImages photos',
-          style: TextStyle(color: Colors.grey, fontSize: 12),
+          style: TextStyle(
+            color: Colors.grey,
+            fontSize: 12,
+          ),
         ),
       ],
     );
@@ -957,6 +954,7 @@ class _CreateListingState extends State<CreateListing> {
 
   @override
   Widget build(BuildContext context) {
+
     final bool isLost = selectedType == 'lost';
 
     return PopScope(
@@ -973,7 +971,10 @@ class _CreateListingState extends State<CreateListing> {
 
           title: Text(
             isEditMode ? 'Edit Listing' : 'Create Listing',
-            style: GoogleFonts.tinos(fontSize: 25, fontWeight: FontWeight.bold),
+            style: GoogleFonts.tinos(
+              fontSize: 25,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
 
@@ -990,12 +991,17 @@ class _CreateListingState extends State<CreateListing> {
                     crossAxisAlignment: CrossAxisAlignment.start,
 
                     children: [
+
                       // REPORT TYPE
                       fieldLabel('What would you like to report?'),
 
                       Row(
                         children: [
-                          typeButton('lost', 'Lost Item', Icons.search),
+                          typeButton(
+                            'lost',
+                            'Lost Item',
+                            Icons.search,
+                          ),
 
                           const SizedBox(width: 12),
 
@@ -1027,7 +1033,8 @@ class _CreateListingState extends State<CreateListing> {
                         ),
 
                         validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
+                          if (value == null ||
+                              value.trim().isEmpty) {
                             return 'Please enter the item name';
                           }
                           return null;
@@ -1072,36 +1079,10 @@ class _CreateListingState extends State<CreateListing> {
                       const SizedBox(height: 20),
 
                       // LOCATION
-                      fieldLabel(isLost ? 'Lost Location' : 'Found Location'),
-
-                      TextFormField(
-                        controller: locationController,
-                        maxLength: 150,
-
-                        decoration: fieldDecoration(
-                          isLost
-                              ? 'Where did you lose the item?'
-                              : 'Where did you find the item?',
-                          Icons.location_on_outlined,
-                        ),
-
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Please enter the location';
-                          }
-
-                          return null;
-                        },
+                      fieldLabel(
+                        isLost ? 'Lost Location' : 'Found Location',
                       ),
 
-                      const SizedBox(height: 8),
-
-                      // GPS LOCATION CAPTURE
-                      buildLocationCaptureSection(),
-
-                      const SizedBox(height: 20),
-
-                      // INCIDENT DATE
                       TextFormField(
                         controller: locationController,
                         maxLength: 150,
@@ -1114,7 +1095,8 @@ class _CreateListingState extends State<CreateListing> {
                         ),
 
                         validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
+                          if (value == null ||
+                              value.trim().isEmpty) {
                             return 'Please enter the location';
                           }
                           return null;
@@ -1123,8 +1105,13 @@ class _CreateListingState extends State<CreateListing> {
 
                       const SizedBox(height: 15),
 
+                      buildLocationCaptureSection(),
+                      const SizedBox(height: 20),
+
                       // INCIDENT DATE
-                      fieldLabel(isLost ? 'Date Lost' : 'Date Found'),
+                      fieldLabel(
+                        isLost ? 'Date Lost' : 'Date Found',
+                      ),
 
                       InkWell(
                         onTap: selectDate,
@@ -1140,8 +1127,8 @@ class _CreateListingState extends State<CreateListing> {
                             selectedDate == null
                                 ? 'Select date'
                                 : '${selectedDate!.day}/'
-                                      '${selectedDate!.month}/'
-                                      '${selectedDate!.year}',
+                                '${selectedDate!.month}/'
+                                '${selectedDate!.year}',
 
                             style: TextStyle(
                               fontSize: 16,
@@ -1171,7 +1158,8 @@ class _CreateListingState extends State<CreateListing> {
                         ),
 
                         validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
+                          if (value == null ||
+                              value.trim().isEmpty) {
                             return 'Please enter a description';
                           }
                           return null;
@@ -1186,9 +1174,7 @@ class _CreateListingState extends State<CreateListing> {
                         height: 55,
 
                         child: ElevatedButton(
-                          onPressed: isPublishing ||
-                              isPickingImages ||
-                              isGettingLocation
+                          onPressed: isPublishing || isPickingImages || isGettingLocation
                               ? null
                               : publishListing,
 
@@ -1205,23 +1191,20 @@ class _CreateListingState extends State<CreateListing> {
                           ),
 
                           child: isPublishing
+
                               ? const SizedBox(
-                                  width: 25,
-                                  height: 25,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 3,
-                                  ),
-                                )
-                              : Text(
-                                  isEditMode
-                                      ? 'Save Changes'
-                                      : 'Publish Listing',
-                                  style: GoogleFonts.tinos(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
+                            width: 25,
+                            height: 25,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 3,
+                            ),
+                          )
+                              : Text(isEditMode ? 'Save Changes' : 'Publish Listing', style: GoogleFonts.tinos(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          ),
                         ),
                       ),
 
@@ -1250,3 +1233,5 @@ class _CreateListingState extends State<CreateListing> {
     super.dispose();
   }
 }
+
+

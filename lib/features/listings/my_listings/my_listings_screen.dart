@@ -6,7 +6,8 @@ import 'my_listings_actions.dart';
 import 'package:semes_project/features/listings/listing_details/listing_details_screen.dart';
 
 class MyListings extends StatefulWidget {
-  const MyListings({super.key});
+  final bool embedded;
+  const MyListings({super.key, this.embedded = false});
 
   @override
   State<MyListings> createState() => _MyListingsState();
@@ -904,6 +905,7 @@ class _MyListingsState extends State<MyListings> {
       backgroundColor: Colors.white,
 
       appBar: AppBar(
+        automaticallyImplyLeading: !widget.embedded,
         backgroundColor: primaryColor,
         foregroundColor: Colors.white,
         centerTitle: true,
@@ -1027,4 +1029,5 @@ class _MyListingsState extends State<MyListings> {
     );
   }
 }
+
 

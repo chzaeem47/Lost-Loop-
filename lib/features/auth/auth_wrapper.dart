@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:semes_project/features/auth/auth_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:semes_project/features/home/home_screen.dart';
+import 'package:semes_project/app/main_shell.dart';
 import 'package:semes_project/features/auth/splash/splash_screen.dart';
 
 class AuthWrapper extends StatelessWidget {
-  const AuthWrapper({super.key});
+  final int initialIndex;
+  const AuthWrapper({super.key, this.initialIndex = 0});
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +26,7 @@ class AuthWrapper extends StatelessWidget {
 
         // If user is logged in
         if (snapshot.hasData) {
-          return const Home();
+          return MainShell(key: ValueKey(snapshot.data!.uid), initialIndex: initialIndex);
         }
 
         // If user is logged out
@@ -34,3 +35,4 @@ class AuthWrapper extends StatelessWidget {
     );
   }
 }
+

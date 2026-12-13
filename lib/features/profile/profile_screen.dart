@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:semes_project/shared/widgets/custom_app_bar.dart';
-import 'package:semes_project/features/home/home_screen.dart';
-import 'package:semes_project/shared/widgets/custom_bottom_navigation.dart';
 import 'package:semes_project/features/listings/my_listings/my_listings_screen.dart';
 import 'package:semes_project/features/profile/user_service.dart';
 import 'dart:io';
@@ -12,7 +10,8 @@ import 'profile_actions.dart';
 import 'package:semes_project/features/auth/signout_action.dart';
 
 class Profile extends StatefulWidget {
-  const Profile({super.key});
+  final VoidCallback? onOpenMyListings;
+  const Profile({super.key, this.onOpenMyListings});
 
   @override
   State<Profile> createState() => _ProfileState();
@@ -409,6 +408,10 @@ class _ProfileState extends State<Profile> {
         ),
 
         onTap: () {
+          if (widget.onOpenMyListings != null) {
+            widget.onOpenMyListings!();
+            return;
+          }
           Navigator.push(
             context,
             MaterialPageRoute(
@@ -576,17 +579,6 @@ class _ProfileState extends State<Profile> {
         ),
       ),
 
-      bottomNavigationBar: CustomBottomNavigation(
-        selectedIndex: 4,
-        onTabSelected: (index) {
-          if (index == 0) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (context) => const Home()),
-            );
-          }
-        },
-      ),
     );
   }
 }
@@ -649,4 +641,5 @@ class _EditNameDialogState extends State<EditNameDialog> {
     );
   }
 }
+
 

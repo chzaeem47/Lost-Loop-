@@ -1,20 +1,20 @@
+import 'package:semes_project/features/search/search_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:semes_project/core/services/location_service.dart';
+import 'package:semes_project/features/search/search_service.dart';
 import 'package:semes_project/features/listings/services/item_card.dart';
 import 'package:semes_project/shared/widgets/custom_app_bar.dart';
 import 'package:semes_project/features/listings/create_listing/create_listing_screen.dart';
 import 'package:semes_project/features/listings/listing_details/listing_details_screen.dart';
-import 'package:semes_project/features/profile/profile_screen.dart';
-import 'package:semes_project/shared/widgets/custom_bottom_navigation.dart';
 import 'package:semes_project/features/home/widgets/action_card.dart';
 import 'package:semes_project/shared/widgets/custom_search_bar.dart';
 import 'package:semes_project/features/listings/listing_model.dart';
 import 'package:semes_project/features/listings/listing_service.dart';
 
 class Home extends StatefulWidget {
-  const Home({super.key});
+  final void Function(String query, String? category)? onOpenSearch;
+  const Home({super.key, this.onOpenSearch});
 
   @override
   State<Home> createState() => _HomeState();
@@ -26,18 +26,28 @@ class _HomeState extends State<Home> {
 
   late final Stream<List<ListingModel>> listingsStream;
 
-  Future<void> testCurrentLocation() async {
-    try {
-      final position =
-      await LocationService().getCurrentLocation();
+  final SearchService _searchService = SearchService();
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
 
-      debugPrint('Latitude: ${position.latitude}');
-      debugPrint('Longitude: ${position.longitude}');
-      debugPrint('Accuracy: ${position.accuracy} meters');
+  void _onSearchChanged(String value) {
+    if (_query == value) return;
+    setState(() => _query = value);
+  }
 
-    } catch (e) {
-      debugPrint('Location Error: $e');
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void openSearch({String query = '', String? category}) {
+    FocusScope.of(context).unfocus();
+    if (widget.onOpenSearch != null) {
+      widget.onOpenSearch!(query, category);
+      return;
     }
+    Navigator.push(context, MaterialPageRoute(builder: (_) => SearchScreen(initialQuery: query, initialCategory: category)));
   }
 
   Widget buildLatestListings() {
@@ -80,7 +90,31 @@ class _HomeState extends State<Home> {
           );
         }
 
-        final listings = snapshot.data ?? [];
+        final allListings = snapshot.data ?? <ListingModel>[];
+        final isSearching = _searchService.normalizeText(_query).isNotEmpty;
+        final listings = isSearching
+            ? _searchService.searchListings(listings: allListings, query: _query)
+            : allListings;
+
+        if (isSearching && listings.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                const Icon(Icons.search_off, size: 48, color: Colors.grey),
+                const SizedBox(height: 12),
+                const Text('No matching listings'),
+                TextButton(
+                  onPressed: () {
+                    _searchController.clear();
+                    _onSearchChanged('');
+                  },
+                  child: const Text('Clear search'),
+                ),
+              ],
+            ),
+          );
+        }
 
         // EMPTY STATE
         if (listings.isEmpty) {
@@ -213,6 +247,7 @@ class _HomeState extends State<Home> {
       appBar: const AppbarWidget(),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           children: [
             // Greeting Section
@@ -260,7 +295,10 @@ class _HomeState extends State<Home> {
             const SizedBox(height: 16),
 
             // Search Bar
-            const CustomSearchBar(),
+            CustomSearchBar(
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+            ),
 
             const SizedBox(height: 16),
 
@@ -283,7 +321,7 @@ class _HomeState extends State<Home> {
                             child: ActionCard(
                               label: "Bags",
                               imageAsset: "assets/images/bag.png",
-                              onTap: () {},
+                              onTap: () => openSearch(category: 'Bags'),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -292,7 +330,7 @@ class _HomeState extends State<Home> {
                             child: ActionCard(
                               label: "Glasses",
                               imageAsset: "assets/images/glases.png",
-                              onTap: () {},
+                              onTap: () => openSearch(query: 'glasses'),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -301,7 +339,7 @@ class _HomeState extends State<Home> {
                             child: ActionCard(
                               label: "Bottles",
                               imageAsset: "assets/images/bottle.png",
-                              onTap: () {},
+                              onTap: () => openSearch(query: 'bottle'),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -310,7 +348,7 @@ class _HomeState extends State<Home> {
                             child: ActionCard(
                               label: "Keys",
                               imageAsset: "assets/images/keys.png",
-                              onTap: () {},
+                              onTap: () => openSearch(category: 'Keys'),
                             ),
                           ),
                           const SizedBox(width: 24), // Extra spacing to push 5th card completely off-screen
@@ -319,7 +357,7 @@ class _HomeState extends State<Home> {
                             child: ActionCard(
                               label: "Phones",
                               imageAsset: "assets/images/mobile.png",
-                              onTap: () {},
+                              onTap: () => openSearch(query: 'phone'),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -328,7 +366,7 @@ class _HomeState extends State<Home> {
                             child: ActionCard(
                               label: "More",
                               icon: Icons.grid_view_rounded,
-                              onTap: () {},
+                              onTap: () => openSearch(),
                             ),
                           ),
                         ],
@@ -348,7 +386,9 @@ class _HomeState extends State<Home> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    "Latest Listing",
+                    _searchService.normalizeText(_query).isEmpty
+                        ? "Latest Listing"
+                        : "Search Results",
                     style: GoogleFonts.tinos(
                       color: const Color(0xFF07076C),
                       fontSize: 18,
@@ -357,7 +397,7 @@ class _HomeState extends State<Home> {
                     ),
                   ),
                   GestureDetector(
-                    onTap: () {},
+                    onTap: () => openSearch(query: _query),
                     child: Row(
                       children: [
                         Text(
@@ -393,17 +433,6 @@ class _HomeState extends State<Home> {
           ],
         ),
       ),
-      bottomNavigationBar: CustomBottomNavigation(
-        selectedIndex: 0,
-        onTabSelected: (index) {
-          if (index == 4) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (context) => const Profile()),
-            );
-          }
-        },
-      ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: const Color(0xFF07076C),
 
@@ -424,4 +453,5 @@ class _HomeState extends State<Home> {
     );
   }
 }
+
 

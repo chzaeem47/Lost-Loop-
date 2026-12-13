@@ -12,6 +12,9 @@ class ListingModel {
   final String type;
   final String category;
   final String location;
+  final double? latitude;
+  final double? longitude;
+  bool get hasCoordinates => latitude != null && longitude != null;
 
   // Image information
   final List<String> imageUrls;
@@ -37,6 +40,8 @@ class ListingModel {
     required this.type,
     required this.category,
     required this.location,
+    this.latitude,
+    this.longitude,
     required this.incidentDate,
     this.imageUrls = const [],
     this.imagePublicIds = const [],
@@ -55,6 +60,8 @@ class ListingModel {
       'type': type,
       'category': category,
       'location': location,
+      'latitude': latitude,
+      'longitude': longitude,
       'imageUrls': imageUrls,
       'imagePublicIds': imagePublicIds,
       'incidentDate': Timestamp.fromDate(incidentDate),
@@ -86,6 +93,8 @@ class ListingModel {
       type: data['type'] as String,
       category: data['category'] as String,
       location: data['location'] as String,
+      latitude: (data['latitude'] as num?)?.toDouble(),
+      longitude: (data['longitude'] as num?)?.toDouble(),
 
       imageUrls: List<String>.from(
         data['imageUrls'] ?? [],
@@ -112,4 +121,5 @@ class ListingModel {
     );
   }
 }
+
 

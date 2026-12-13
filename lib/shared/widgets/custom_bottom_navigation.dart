@@ -32,9 +32,7 @@ class _CustomBottomNavigationState extends State<CustomBottomNavigation> {
   }
 
   void _handleTabTap(int index) {
-    setState(() {
-      _currentIndex = index;
-    });
+    // Parent owns the selected tab; pushed routes keep the current tab selected.
     if (widget.onTabSelected != null) {
       widget.onTabSelected!(index);
     }
@@ -168,12 +166,12 @@ class _CustomBottomNavigationState extends State<CustomBottomNavigation> {
               shape: BoxShape.circle,
               boxShadow: isSelected
                   ? [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.2),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ]
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.2),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ]
                   : null,
             ),
             child: child,
@@ -183,4 +181,5 @@ class _CustomBottomNavigationState extends State<CustomBottomNavigation> {
     );
   }
 }
+
 
