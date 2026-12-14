@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:semes_project/features/messaging/chat_screen.dart';
 import 'recent_search_service.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -172,7 +173,7 @@ class _SearchScreenState extends State<SearchScreen> {
               Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Text('${results.length} matching items')),
               Expanded(child: ListView.separated(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), itemCount: results.length, separatorBuilder: (_, __) => const SizedBox(height: 14), itemBuilder: (context, index) {
                 final item = results[index];
-                return ItemCard(key: ValueKey(item.id), title: item.title, subtitle: item.description, location: item.location, date: formatDate(item.incidentDate), imagePath: item.imageUrls.isEmpty ? '' : item.imageUrls.first, status: item.type == 'lost' ? 'Missing' : 'Found', isLost: item.type == 'lost', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ListingDetails(listing: item))));
+                return ItemCard(key: ValueKey(item.id), title: item.title, subtitle: item.description, location: item.location, date: formatDate(item.incidentDate), imagePath: item.imageUrls.isEmpty ? '' : item.imageUrls.first, status: item.type == 'lost' ? 'Missing' : 'Found', isLost: item.type == 'lost', onMessageTap: () => openListingChat(context, item), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ListingDetails(listing: item))));
               })),
             ]);
           },

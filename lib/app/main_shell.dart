@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../shared/widgets/custom_app_bar.dart';
+import 'package:semes_project/features/messaging/chat_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/profile/profile_screen.dart';
@@ -40,10 +43,7 @@ class _MainShellState extends State<MainShell> {
       case 1:
         return SearchScreen(embedded: true, activeTab: _activeTab);
       case 2:
-        return Scaffold(
-          appBar: AppBar(title: const Text('Matches'), automaticallyImplyLeading: false),
-          body: const Center(child: Text('Matches coming soon')),
-        );
+        return const ChatInbox();
       case 3:
         return const MyListings(embedded: true);
       case 4:
@@ -86,6 +86,7 @@ class _MainShellState extends State<MainShell> {
         if (!didPop && _index != 0) _selectTab(0);
       },
       child: Scaffold(
+        backgroundColor: AppbarWidget.background,
         body: IndexedStack(
           index: _index,
           children: List.generate(5, (index) => TickerMode(
@@ -93,11 +94,23 @@ class _MainShellState extends State<MainShell> {
             child: _pages[index] ?? const SizedBox.shrink(),
           )),
         ),
-        bottomNavigationBar: CustomBottomNavigation(
-          selectedIndex: _index,
-          onTabSelected: _selectTab,
+        bottomNavigationBar: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: const SystemUiOverlayStyle(
+            systemNavigationBarColor: AppbarWidget.background,
+            systemNavigationBarDividerColor: Colors.transparent,
+            systemNavigationBarIconBrightness: Brightness.dark,
+            systemNavigationBarContrastEnforced: false,
+          ),
+          child: ColoredBox(
+            color: AppbarWidget.background,
+            child: CustomBottomNavigation(
+              selectedIndex: _index,
+              onTabSelected: _selectTab,
+            ),
+          ),
         ),
       ),
     );
   }
 }
+

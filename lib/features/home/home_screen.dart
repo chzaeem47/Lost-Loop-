@@ -1,3 +1,4 @@
+import 'package:semes_project/features/messaging/chat_screen.dart';
 import 'package:semes_project/features/search/search_screen.dart';
 import 'package:semes_project/features/search/recent_search_service.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,9 @@ import 'package:semes_project/features/home/widgets/action_card.dart';
 import 'package:semes_project/shared/widgets/custom_search_bar.dart';
 import 'package:semes_project/features/listings/listing_model.dart';
 import 'package:semes_project/features/listings/listing_service.dart';
+import 'package:semes_project/shared/widgets/set_location.dart';
+import 'package:semes_project/shared/widgets/weather_card.dart';
+
 
 class Home extends StatefulWidget {
   final void Function(String query, String? category)? onOpenSearch;
@@ -30,6 +34,7 @@ class _HomeState extends State<Home> {
   final SearchService _searchService = SearchService();
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
+  SelectedLocation? _selectedLocation;
 
   void _onSearchChanged(String value) {
     if (_query == value) return;
@@ -211,7 +216,7 @@ class _HomeState extends State<Home> {
 
               onSaveTap: () {},
 
-              onMessageTap: () {},
+              onMessageTap: () => openListingChat(context, listing),
             );
           },
         );
@@ -228,16 +233,6 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) {
-    // Get current Firebase user
-    final user = FirebaseAuth.instance.currentUser;
-
-    // Get profile picture
-    final String fullName = user?.displayName?.trim() ?? '';
-
-    final String firstName = fullName.isEmpty
-        ? 'User'
-        : fullName.split(' ').first;
-
     final mediaQuery = MediaQuery.of(context);
     final screenWidth = mediaQuery.size.width;
 
@@ -245,55 +240,47 @@ class _HomeState extends State<Home> {
     final double horizontalPadding = screenWidth < 360 ? 14.0 : 23.0;
 
     return Scaffold(
+      backgroundColor: AppbarWidget.background,
       appBar: const AppbarWidget(),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           children: [
-            // Greeting Section
+            // Location and live weather
             Padding(
-              padding: EdgeInsets.only(
-                left: horizontalPadding,
-                right: horizontalPadding,
-                top: 22,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Column(
                 children: [
-                  // LEFT SIDE: TEXT
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          "Hi $firstName",
-                          style: GoogleFonts.fugazOne(
-                              color: const Color(0xff07076C),
-                              fontSize: 34
-                          ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        flex: 1,
+                        child: SelectLocation(
+                          height: 38,
+                          location: _selectedLocation,
+                          autoLocate: true,
+                          onChanged: (location) {
+                            setState(() => _selectedLocation = location);
+                          },
                         ),
-                        Transform.translate(
-                          offset: const Offset(0, -8),
-                          child: Text(
-                            "lets find what are you looking for",
-                            style: GoogleFonts.tinos(
-                                color: const Color(0xff143DF4),
-                                fontSize: 16,
-                                fontStyle: FontStyle.italic,
-                                fontWeight: FontWeight.w600
-                            ),
-                          ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 1,
+                        child: WeatherCard(
+                          height: 64,
+                          location: _selectedLocation,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
+                  const WeatherAttribution(),
                 ],
               ),
             ),
-
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
 
             // Search Bar
             CustomSearchBar(

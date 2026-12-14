@@ -5,6 +5,7 @@ import 'package:semes_project/features/listings/listing_service.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:semes_project/features/listings/listing_model.dart';
+import 'package:semes_project/features/messaging/chat_screen.dart';
 
 class ListingDetails extends StatefulWidget {
 
@@ -448,16 +449,7 @@ class _ListingDetailsState extends State<ListingDetails> {
 
       child: ElevatedButton.icon(
 
-        onPressed: () {
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Messaging functionality is coming soon.',
-              ),
-            ),
-          );
-        },
+        onPressed: () => openListingChat(context, listing),
 
         icon: const Icon(
           Icons.chat_bubble_outline,
@@ -623,4 +615,5 @@ class _ListingDetailsState extends State<ListingDetails> {
     );
   }
 }
+
 
