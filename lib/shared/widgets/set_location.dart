@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+import 'package:semes_project/shared/widgets/custom_loader.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:geocoding/geocoding.dart' as geo;
 
@@ -291,8 +292,7 @@ class _SelectLocationState extends State<SelectLocation> {
                 child: Row(children: [
                   if (_locating)
                     const SizedBox(width: 17, height: 17,
-                        child: CircularProgressIndicator(strokeWidth: 1.8,
-                            color: Color(0xFF143DF4)))
+                        child: CustomLoader(size:100))
                   else
                     const Icon(Icons.location_on_outlined,
                         color: Color(0xFF143DF4), size: 21),
@@ -443,7 +443,7 @@ class _LocationPickerState extends State<_LocationPicker> {
             ),
             const Divider(),
             Expanded(child: _loading
-                ? const Center(child: CircularProgressIndicator(color: Color(0xFF143DF4)))
+                ? const Center(child: CustomLoader(size:100))
                 : _error != null
                 ? Center(child: Text(_error!, textAlign: TextAlign.center))
                 : _results.isEmpty

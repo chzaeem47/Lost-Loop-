@@ -119,6 +119,15 @@ class ListingService {
   }
 
 
+  // Manual pull-to-refresh: require a server response, not cached data.
+  Future<List<ListingModel>> fetchAllListingsFromServer() async {
+    final snapshot = await _listings
+        .where('status', isEqualTo: 'active')
+        .orderBy('createdAt', descending: true)
+        .get(const GetOptions(source: Source.server));
+    return snapshot.docs.map(ListingModel.fromFirestore).toList();
+  }
+
   // GET A SPECIFIC LISTING
   Future<ListingModel?> getListingById(
       String listingId,
@@ -440,5 +449,3 @@ class ListingService {
 
 
 }
-
-

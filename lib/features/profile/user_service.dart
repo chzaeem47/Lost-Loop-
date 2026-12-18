@@ -170,5 +170,36 @@ class UserService {
     }
   }
 
-}
+  // Cover photos are independent of Firebase Auth's avatar.
+  // Reuse the existing Cloudinary image upload preset.
+  Future<String> uploadCoverPhoto(File imageFile) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('No user is currently logged in');
 
+    final result = await CloudinaryService().uploadImage(imageFile);
+    final url = result['secure_url'];
+    final publicId = result['public_id'];
+    if (url == null || url.isEmpty || publicId == null || publicId.isEmpty) {
+      throw StateError('Invalid cover photo upload response');
+    }
+    if (FirebaseAuth.instance.currentUser?.uid != user.uid) {
+      throw StateError('Your session has changed');
+    }
+    await FirebaseFirestore.instance.collection('users').doc(user.uid).update({
+      'coverPhotoURL': url,
+      'coverPhotoPublicId': publicId,
+    });
+    return url;
+  }
+
+  // Unlink the image from the account. Cloudinary deletion requires a
+  // trusted backend; never put an API secret in the Flutter application.
+  Future<void> removeCoverPhoto() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('No user is currently logged in');
+    await FirebaseFirestore.instance.collection('users').doc(user.uid).update({
+      'coverPhotoURL': FieldValue.delete(),
+      'coverPhotoPublicId': FieldValue.delete(),
+    });
+  }
+}

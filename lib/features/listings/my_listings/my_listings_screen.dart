@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:semes_project/features/listings/listing_model.dart';
 import 'package:semes_project/features/listings/create_listing/create_listing_screen.dart';
+import '../../../shared/widgets/custom_loader.dart';
 import 'my_listings_actions.dart';
 import 'package:semes_project/features/listings/listing_details/listing_details_screen.dart';
 
@@ -232,10 +233,7 @@ class _MyListingsState extends State<MyListings> {
         child: SizedBox(
           width: 20,
           height: 20,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: secondaryColor,
-          ),
+          child: CustomLoader(size:100)
         ),
       );
     }
@@ -933,9 +931,7 @@ class _MyListingsState extends State<MyListings> {
                 !snapshot.hasData) {
 
               return const Center(
-                child: CircularProgressIndicator(
-                  color: secondaryColor,
-                ),
+                child: CustomLoader(size:100)
               );
             }
 

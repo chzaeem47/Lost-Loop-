@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:semes_project/app/router/app_router.dart';
+import 'package:semes_project/shared/widgets/custom_loader.dart';
 import 'package:semes_project/shared/widgets/custom_text_field.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -322,10 +323,7 @@ class _SignupState extends State<Signup> {
                                     ? SizedBox(
                                         width: 24,
                                         height: 24,
-                                        child: CircularProgressIndicator(
-                                          color: Colors.white,
-                                          strokeWidth: 2,
-                                        ),
+                                        child: CustomLoader(size:100)
                                       )
                                     : Text(
                                         'Sign Up',
@@ -370,10 +368,7 @@ class _SignupState extends State<Signup> {
                                     ? SizedBox(
                                         width: 22,
                                         height: 22,
-                                        child: CircularProgressIndicator(
-                                          color: Color(0xFF143DF4),
-                                          strokeWidth: 2,
-                                        ),
+                                        child: CustomLoader(size:100)
                                       )
                                     : Row(
                                         mainAxisAlignment:

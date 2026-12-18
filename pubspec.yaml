@@ -29,6 +29,7 @@ dependencies:
   geolocator: ^14.2.0
   url_launcher: ^6.3.3
   geocoding: ^5.1.0
+  lottie: ^3.7.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -52,4 +53,5 @@ flutter:
     - assets/images/glases.png
     - assets/images/mobile.png
     - assets/images/keys.png
+    - assets/animations/loading.json
 

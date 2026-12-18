@@ -7,6 +7,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:semes_project/features/listings/listing_model.dart';
 import 'package:semes_project/features/messaging/chat_screen.dart';
 
+import '../../../shared/widgets/custom_loader.dart';
+
 class ListingDetails extends StatefulWidget {
 
   final ListingModel listing;
@@ -95,9 +97,7 @@ class _ListingDetailsState extends State<ListingDetails> {
         if (progress == null) return child;
 
         return const Center(
-          child: CircularProgressIndicator(
-            color: secondaryColor,
-          ),
+          child: CustomLoader(size:100)
         );
       },
 
@@ -512,7 +512,7 @@ class _ListingDetailsState extends State<ListingDetails> {
               return buildUnavailable('Unable to load this listing.', retry: true);
             }
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator(color: secondaryColor));
+              return const Center(child: CustomLoader(size:100));
             }
             final listing = snapshot.data;
             if (listing == null) {

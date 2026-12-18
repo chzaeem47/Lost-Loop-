@@ -6,6 +6,8 @@ import 'package:semes_project/shared/widgets/custom_text_field.dart';
 
 import 'package:semes_project/features/auth/forgot_password/forgot_password_actions.dart';
 
+import '../../../shared/widgets/custom_loader.dart';
+
 class Forgot extends StatefulWidget {
   const Forgot({super.key});
 
@@ -193,10 +195,7 @@ class _ForgotState extends State<Forgot> {
                                           width: 22,
                                           height: 22,
                                           child:
-                                          CircularProgressIndicator(
-                                            color: Colors.white,
-                                            strokeWidth: 2,
-                                          ),
+                                            CustomLoader(size:100)
                                         )
                                             : Padding(
                                           padding:

@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:semes_project/shared/widgets/set_location.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'custom_loader.dart';
+
 
 class WeatherCard extends StatefulWidget {
   final SelectedLocation? location;
@@ -21,10 +23,10 @@ class WeatherCard extends StatefulWidget {
   });
 
   @override
-  State<WeatherCard> createState() => _WeatherCardState();
+  State<WeatherCard> createState() => WeatherCardState();
 }
 
-class _WeatherCardState extends State<WeatherCard> with WidgetsBindingObserver {
+class WeatherCardState extends State<WeatherCard> with WidgetsBindingObserver {
   final _client = http.Client();
   Timer? _timer;
   int _request = 0;
@@ -69,9 +71,19 @@ class _WeatherCardState extends State<WeatherCard> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _fetch() async {
+  /// Called by Home when the user pulls down to refresh.
+  /// Keep the current reading while a fresh request is in progress.
+  Future<void> refreshWeather() async {
+    if (!mounted || widget.location == null) return;
+    final success = await _fetch(force: true);
+    if (mounted && !success) {
+      throw StateError('Weather refresh failed');
+    }
+  }
+
+  Future<bool> _fetch({bool force = false}) async {
     final location = widget.location;
-    if (location == null || _loading) return;
+    if (!mounted || location == null || (_loading && !force)) return true;
     final request = ++_request;
     setState(() { _loading = true; _failed = false; });
     try {
@@ -93,12 +105,15 @@ class _WeatherCardState extends State<WeatherCard> with WidgetsBindingObserver {
         code: (current['weather_code'] as num).toInt(),
         isDay: current['is_day'] == 1,
       );
-      if (!mounted || request != _request) return;
+      if (!mounted || request != _request) return true;
       setState(() { _weather = weather; _loading = false; _failed = false; });
-    } catch (_) {
-      if (!mounted || request != _request) return;
+      return true;
+    } catch (error) {
+      if (!mounted || request != _request) return true;
       // If a refresh fails, retain the previous reading and mark it stale.
       setState(() { _loading = false; _failed = true; });
+      debugPrint('LostLoop weather refresh failed: $error');
+      return false;
     }
   }
 
@@ -169,7 +184,7 @@ class _WeatherCardState extends State<WeatherCard> with WidgetsBindingObserver {
         child: Row(children: [
           if (_loading)
             const SizedBox(width: 22, height: 22,
-                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                child: CustomLoader(size:100))
           else
             const Icon(Icons.cloud_outlined, color: Colors.white, size: 28),
           const SizedBox(width: 8),
@@ -265,8 +280,7 @@ class _WeatherCardState extends State<WeatherCard> with WidgetsBindingObserver {
         if (_loading)
           const Positioned(left: 14, bottom: 3,
               child: SizedBox(width: 8, height: 8,
-                  child: CircularProgressIndicator(
-                      color: Colors.white, strokeWidth: 1.2))),
+                  child: CustomLoader(size:100))),
       ],
     );
   }
@@ -422,4 +436,3 @@ class _WeatherIconPainter extends CustomPainter {
   bool shouldRepaint(covariant _WeatherIconPainter oldDelegate) =>
       oldDelegate.data.code != data.code || oldDelegate.data.isDay != data.isDay;
 }
-

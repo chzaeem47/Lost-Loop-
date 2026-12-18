@@ -8,6 +8,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:semes_project/features/auth/signin/signin_actions.dart';
 
+import '../../../shared/widgets/custom_loader.dart';
+
 class Signin extends StatefulWidget {
   @override
   State<Signin> createState() => _SigninState();
@@ -367,10 +369,7 @@ class _SigninState extends State<Signin> {
                                     ? SizedBox(
                                   width: 24,
                                   height: 24,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2,
-                                  ),
+                                  child: CustomLoader(size:100)
                                 )
                                     : Text(
                                   "Sign In",
@@ -418,10 +417,7 @@ class _SigninState extends State<Signin> {
                                     ? SizedBox(
                                   width: 22,
                                   height: 22,
-                                  child: CircularProgressIndicator(
-                                    color: Color(0xFF143DF4),
-                                    strokeWidth: 2,
-                                  ),
+                                  child: CustomLoader(size: 100)
                                 )
                                     : Row(
                                   mainAxisAlignment:

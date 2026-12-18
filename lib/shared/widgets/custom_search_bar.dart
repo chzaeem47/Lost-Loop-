@@ -57,8 +57,7 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
 
         final double parentWidth = constraints.maxWidth;
 
-        final double searchWidth =
-        parentWidth < 350 ? parentWidth * 0.90 : 330.0;
+        final double searchWidth = parentWidth;
 
         return SizedBox(
           height: 50,

@@ -43,7 +43,7 @@ class _MainShellState extends State<MainShell> {
       case 1:
         return SearchScreen(embedded: true, activeTab: _activeTab);
       case 2:
-        return const ChatInbox();
+        return ChatInbox(embedded: true, onOpenProfile: () => _selectTab(4));
       case 3:
         return const MyListings(embedded: true);
       case 4:
@@ -80,6 +80,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    final bool extendBehindNavigation = _index == 0 || _index == 1 || _index == 2;
     return PopScope(
       canPop: _index == 0,
       onPopInvokedWithResult: (didPop, result) {
@@ -87,6 +88,8 @@ class _MainShellState extends State<MainShell> {
       },
       child: Scaffold(
         backgroundColor: AppbarWidget.background,
+        // Home, Search and Messages continue beneath the floating navigation bar.
+        extendBody: extendBehindNavigation,
         body: IndexedStack(
           index: _index,
           children: List.generate(5, (index) => TickerMode(
@@ -102,7 +105,8 @@ class _MainShellState extends State<MainShell> {
             systemNavigationBarContrastEnforced: false,
           ),
           child: ColoredBox(
-            color: AppbarWidget.background,
+            // Reveal the scrollable body behind the bar on Home, Search and Messages.
+            color: extendBehindNavigation ? Colors.transparent : AppbarWidget.background,
             child: CustomBottomNavigation(
               selectedIndex: _index,
               onTabSelected: _selectTab,
@@ -113,4 +117,5 @@ class _MainShellState extends State<MainShell> {
     );
   }
 }
+
 

@@ -2,6 +2,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:semes_project/core/services/location_service.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
+import '../../../shared/widgets/custom_loader.dart';
 import 'create_listing_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -100,7 +101,7 @@ class _CreateListingState extends State<CreateListing> {
         SizedBox(width: double.infinity, height: 52,
           child: OutlinedButton.icon(
             onPressed: isGettingLocation || isPublishing || isPickingImages ? null : getCurrentLocation,
-            icon: isGettingLocation ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(hasCapturedLocation ? Icons.refresh : Icons.my_location),
+            icon: isGettingLocation ? const SizedBox(width: 20, height: 20, child: CustomLoader(size:100)) : Icon(hasCapturedLocation ? Icons.refresh : Icons.my_location),
             label: Text(isGettingLocation ? 'Getting Location...' : hasCapturedLocation ? 'Refresh Current Location' : 'Get Current Location'),
             style: OutlinedButton.styleFrom(foregroundColor: secondaryColor, side: const BorderSide(color: secondaryColor), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
           ),
@@ -459,9 +460,7 @@ class _CreateListingState extends State<CreateListing> {
 
               children: [
 
-                const CircularProgressIndicator(
-                  color: secondaryColor,
-                ),
+                const CustomLoader(size:100),
 
                 const SizedBox(height: 20),
 
@@ -908,10 +907,7 @@ class _CreateListingState extends State<CreateListing> {
                           width: 25,
                           height: 25,
 
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: secondaryColor,
-                          ),
+                          child: CustomLoader(size:100),
                         )
 
                       else ...[
@@ -1195,10 +1191,7 @@ class _CreateListingState extends State<CreateListing> {
                               ? const SizedBox(
                             width: 25,
                             height: 25,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 3,
-                            ),
+                            child: CustomLoader(size:100)
                           )
                               : Text(isEditMode ? 'Save Changes' : 'Publish Listing', style: GoogleFonts.tinos(
                             fontSize: 22,

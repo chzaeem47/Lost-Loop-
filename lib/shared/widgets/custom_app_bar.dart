@@ -12,12 +12,17 @@ class AppbarWidget extends StatelessWidget
   final VoidCallback? onProfilePressed;
   final bool hasNotification;
 
+  // Optional color behind the rounded lower edge. Only Messages supplies it.
+  // All existing callers retain the original icy-blue background.
+  final Gradient? lowerBackdropGradient;
+
   const AppbarWidget({
     super.key,
     this.screenWidth = 390,
     this.onNotificationPressed,
     this.onProfilePressed,
     this.hasNotification = true,
+    this.lowerBackdropGradient,
   });
 
   // Original reference image: 640 × 132
@@ -49,271 +54,286 @@ class AppbarWidget extends StatelessWidget
             width: double.infinity,
             height: preferredSize.height,
 
-            child: FittedBox(
-              fit: BoxFit.contain,
-              alignment: Alignment.topCenter,
-
-              child: SizedBox(
-                width: 640,
-                height: 132,
-
-                child: Stack(
-                  clipBehavior: Clip.none,
-
-                  children: [
-
-                    // ==========================
-                    // MAIN APPBAR BACKGROUND
-                    // ==========================
-
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 5,
-                      height: 109,
-
-                      child: Container(
-                        decoration: const BoxDecoration(
-
-                          borderRadius: BorderRadius.only(
-                            bottomLeft: Radius.elliptical(
-                              72, 88,
-                            ),
-                            bottomRight: Radius.elliptical(
-                              72, 88,
-                            ),
-                          ),
-
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-
-                            colors: [
-                              Color(0xFFD4E4FC),
-                              Color(0xFFD6E7FC),
-                              Color(0xFFE4F0FC),
-                              Color(0xFFF2FAFE),
-                            ],
-
-                            stops: [0.0, 0.25, 0.60, 1.0,],
-                          ),
-
-                          boxShadow: [
-
-                            // Main soft blue shadow
-                            BoxShadow(
-                              color: Color(0x6682A9E8),
-                              blurRadius: 15,
-                              spreadRadius: -2,
-                              offset: Offset(0, 8),
-                            ),
-
-                            // Shadow directly below edge
-                            BoxShadow(
-                              color: Color(0x4081A9EC),
-                              blurRadius: 4,
-                              offset: Offset(0, 3),
-                            ),
-
-                            // Subtle ambient shadow
-                            BoxShadow(
-                              color: Color(0x18A0C4FF),
-                              blurRadius: 23,
-                              offset: Offset(0, 5),
-                            ),
-                          ],
-                        ),
-                      ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (lowerBackdropGradient != null)
+                  Positioned(
+                    top: preferredSize.height * 0.35,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(gradient: lowerBackdropGradient),
                     ),
+                  ),
+                FittedBox(
+                  fit: BoxFit.contain,
+                  alignment: Alignment.topCenter,
 
-                    // ==========================
-                    // LOSTLOOP BRAND LOGO
-                    // ==========================
+                  child: SizedBox(
+                    width: 640,
+                    height: 132,
 
-                    Positioned(
-                      left: 55,
-                      top: 31,
-                      width: 216,
-                      height: 55,
+                    child: Stack(
+                      clipBehavior: Clip.none,
 
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
+                      children: [
 
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment:
-                          CrossAxisAlignment.center,
+                        // ==========================
+                        // MAIN APPBAR BACKGROUND
+                        // ==========================
 
-                          children: [
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 5,
+                          height: 109,
 
-                            Text(
-                              'Lost L',
-                              style: GoogleFonts.ibmPlexSans(
-                                fontStyle: FontStyle.italic,
-                                fontSize: 41,
-                                fontWeight: FontWeight.w700,
-                                color: brandDark,
-                                letterSpacing: -0.5,
-                                height: 1,
-                              ),
-                            ),
+                          child: Container(
+                            decoration: const BoxDecoration(
 
-                            // Existing infinity logo
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                top: 3,
-                                right: 1,
-                              ),
-
-                              child: ShaderMask(
-                                blendMode: BlendMode.srcIn,
-
-                                shaderCallback: (bounds) {
-                                  return const LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-
-                                    colors: [
-                                      Color(0xFF2878FF),
-                                      Color(0xFF115CF5),
-                                      Color(0xFF143DF4),
-                                    ],
-                                  ).createShader(bounds);
-                                },
-
-                                child: Image.asset(
-                                  'assets/images/infinity_logo.png',
-                                  width: 63,
-                                  height: 53,
-                                  fit: BoxFit.contain,
+                              borderRadius: BorderRadius.only(
+                                bottomLeft: Radius.elliptical(
+                                  72, 88,
+                                ),
+                                bottomRight: Radius.elliptical(
+                                  72, 88,
                                 ),
                               ),
-                            ),
 
-                            Text(
-                              'p',
-                              style: GoogleFonts.ibmPlexSans(
-                                fontStyle: FontStyle.italic,
-                                fontSize: 41,
-                                fontWeight: FontWeight.w700,
-                                color: brandDark,
-                                height: 1,
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+
+                                colors: [
+                                  Color(0xFFD4E4FC),
+                                  Color(0xFFD6E7FC),
+                                  Color(0xFFE4F0FC),
+                                  Color(0xFFF2FAFE),
+                                ],
+
+                                stops: [0.0, 0.25, 0.60, 1.0,],
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
 
-                    // ==========================
-                    // NOTIFICATION BUTTON
-                    // ==========================
+                              boxShadow: [
 
-                    Positioned(
-                      top: 26,
-                      left: 430,
+                                // Main soft blue shadow
+                                BoxShadow(
+                                  color: Color(0x6682A9E8),
+                                  blurRadius: 15,
+                                  spreadRadius: -2,
+                                  offset: Offset(0, 8),
+                                ),
 
-                      child: Stack(
-                        clipBehavior: Clip.none,
+                                // Shadow directly below edge
+                                BoxShadow(
+                                  color: Color(0x4081A9EC),
+                                  blurRadius: 4,
+                                  offset: Offset(0, 3),
+                                ),
 
-                        children: [
-
-                          _SoftCircleButton(
-                            onTap: onNotificationPressed,
-                            tooltip: 'Notifications',
-
-                            child: const CustomPaint(
-                              size: Size(40, 40),
-                              painter: _BellIconPainter(),
+                                // Subtle ambient shadow
+                                BoxShadow(
+                                  color: Color(0x18A0C4FF),
+                                  blurRadius: 23,
+                                  offset: Offset(0, 5),
+                                ),
+                              ],
                             ),
                           ),
+                        ),
 
-                          // Blue notification indicator
-                          if (hasNotification)
-                            Positioned(
-                              top: 0,
-                              right: 6,
+                        // ==========================
+                        // LOSTLOOP BRAND LOGO
+                        // ==========================
 
-                              child: Container(
-                                width: 13,
-                                height: 13,
+                        Positioned(
+                          left: 55,
+                          top: 31,
+                          width: 216,
+                          height: 55,
 
-                                decoration: const BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: brandBlue,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
 
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Color(0x30143DF4),
-                                      blurRadius: 5,
-                                      spreadRadius: 1,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment:
+                              CrossAxisAlignment.center,
+
+                              children: [
+
+                                Text(
+                                  'Lost L',
+                                  style: GoogleFonts.ibmPlexSans(
+                                    fontStyle: FontStyle.italic,
+                                    fontSize: 41,
+                                    fontWeight: FontWeight.w700,
+                                    color: brandDark,
+                                    letterSpacing: -0.5,
+                                    height: 1,
+                                  ),
+                                ),
+
+                                // Existing infinity logo
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: 3,
+                                    right: 1,
+                                  ),
+
+                                  child: ShaderMask(
+                                    blendMode: BlendMode.srcIn,
+
+                                    shaderCallback: (bounds) {
+                                      return const LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+
+                                        colors: [
+                                          Color(0xFF2878FF),
+                                          Color(0xFF115CF5),
+                                          Color(0xFF143DF4),
+                                        ],
+                                      ).createShader(bounds);
+                                    },
+
+                                    child: Image.asset(
+                                      'assets/images/infinity_logo.png',
+                                      width: 63,
+                                      height: 53,
+                                      fit: BoxFit.contain,
                                     ),
-                                  ],
+                                  ),
+                                ),
+
+                                Text(
+                                  'p',
+                                  style: GoogleFonts.ibmPlexSans(
+                                    fontStyle: FontStyle.italic,
+                                    fontSize: 41,
+                                    fontWeight: FontWeight.w700,
+                                    color: brandDark,
+                                    height: 1,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        // ==========================
+                        // NOTIFICATION BUTTON
+                        // ==========================
+
+                        Positioned(
+                          top: 26,
+                          left: 430,
+
+                          child: Stack(
+                            clipBehavior: Clip.none,
+
+                            children: [
+
+                              _SoftCircleButton(
+                                onTap: onNotificationPressed,
+                                tooltip: 'Notifications',
+
+                                child: const CustomPaint(
+                                  size: Size(40, 40),
+                                  painter: _BellIconPainter(),
                                 ),
                               ),
-                            ),
-                        ],
-                      ),
+
+                              // Blue notification indicator
+                              if (hasNotification)
+                                Positioned(
+                                  top: 0,
+                                  right: 6,
+
+                                  child: Container(
+                                    width: 13,
+                                    height: 13,
+
+                                    decoration: const BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: brandBlue,
+
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Color(0x30143DF4),
+                                          blurRadius: 5,
+                                          spreadRadius: 1,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+
+                        // ==========================
+                        // PROFILE BUTTON
+                        // ==========================
+
+                        Positioned(
+                          top: 26,
+                          left: 520,
+
+                          child: StreamBuilder<User?>(
+                            stream: FirebaseAuth.instance.userChanges(),
+                            initialData:
+                            FirebaseAuth.instance.currentUser,
+
+                            builder: (context, snapshot) {
+
+                              final String? photoUrl =
+                                  snapshot.data?.photoURL;
+
+                              return _SoftCircleButton(
+                                onTap: onProfilePressed,
+                                tooltip: 'Profile',
+
+                                child: photoUrl != null &&
+                                    photoUrl.isNotEmpty
+
+                                    ? ClipOval(
+                                  child: Image.network(
+                                    photoUrl,
+                                    width: 58,
+                                    height: 58,
+                                    fit: BoxFit.cover,
+
+                                    errorBuilder: (
+                                        context,
+                                        error,
+                                        stackTrace,
+                                        ) {
+                                      return const CustomPaint(
+                                        size: Size(40, 40),
+                                        painter:
+                                        _ProfileIconPainter(),
+                                      );
+                                    },
+                                  ),
+                                )
+
+                                    : const CustomPaint(
+                                  size: Size(40, 40),
+                                  painter: _ProfileIconPainter(),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
                     ),
-
-                    // ==========================
-                    // PROFILE BUTTON
-                    // ==========================
-
-                    Positioned(
-                      top: 26,
-                      left: 520,
-
-                      child: StreamBuilder<User?>(
-                        stream: FirebaseAuth.instance.userChanges(),
-                        initialData:
-                        FirebaseAuth.instance.currentUser,
-
-                        builder: (context, snapshot) {
-
-                          final String? photoUrl =
-                              snapshot.data?.photoURL;
-
-                          return _SoftCircleButton(
-                            onTap: onProfilePressed,
-                            tooltip: 'Profile',
-
-                            child: photoUrl != null &&
-                                photoUrl.isNotEmpty
-
-                                ? ClipOval(
-                              child: Image.network(
-                                photoUrl,
-                                width: 58,
-                                height: 58,
-                                fit: BoxFit.cover,
-
-                                errorBuilder: (
-                                    context,
-                                    error,
-                                    stackTrace,
-                                    ) {
-                                  return const CustomPaint(
-                                    size: Size(40, 40),
-                                    painter:
-                                    _ProfileIconPainter(),
-                                  );
-                                },
-                              ),
-                            )
-
-                                : const CustomPaint(
-                              size: Size(40, 40),
-                              painter: _ProfileIconPainter(),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
@@ -585,3 +605,4 @@ class _ProfileIconPainter extends CustomPainter {
       covariant _ProfileIconPainter oldDelegate,
       ) => false;
 }
+

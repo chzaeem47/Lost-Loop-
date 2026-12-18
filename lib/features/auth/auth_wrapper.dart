@@ -3,6 +3,7 @@ import 'package:semes_project/features/auth/auth_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:semes_project/app/main_shell.dart';
 import 'package:semes_project/features/auth/splash/splash_screen.dart';
+import 'package:semes_project/shared/widgets/custom_loader.dart';
 
 class AuthWrapper extends StatelessWidget {
   final int initialIndex;
@@ -19,7 +20,7 @@ class AuthWrapper extends StatelessWidget {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             body: Center(
-              child: CircularProgressIndicator(),
+              child: CustomLoader(size: 100),
             ),
           );
         }
