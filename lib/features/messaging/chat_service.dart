@@ -49,8 +49,11 @@ class ChatService {
 
   Stream<QuerySnapshot<Map<String, dynamic>>> messages(String id, int limit) {
     _checkAuth();
-    return _chats.doc(id).collection('messages')
-        .orderBy('createdAt', descending: true).limit(limit)
+    return _chats
+        .doc(id)
+        .collection('messages')
+        .orderBy('createdAt', descending: true)
+        .limit(limit)
         .snapshots(includeMetadataChanges: true);
   }
 
@@ -58,26 +61,79 @@ class ChatService {
   String? otherParticipant(Map<String, dynamic> data) {
     final owner = data['ownerId'];
     final requester = data['requesterId'];
-    if (owner == uid && requester is String && requester != uid && requester.isNotEmpty) return requester;
-    if (requester == uid && owner is String && owner != uid && owner.isNotEmpty) return owner;
+    if (owner == uid &&
+        requester is String &&
+        requester != uid &&
+        requester.isNotEmpty)
+      return requester;
+    if (requester == uid && owner is String && owner != uid && owner.isNotEmpty)
+      return owner;
     final participants = data['participants'];
     if (participants is List && participants.contains(uid)) {
       for (final participant in participants) {
-        if (participant is String && participant.isNotEmpty && participant != uid) return participant;
+        if (participant is String &&
+            participant.isNotEmpty &&
+            participant != uid)
+          return participant;
       }
     }
     return null;
   }
 
-  Stream<DocumentSnapshot<Map<String, dynamic>>> profile(String otherUid) {
+  Stream<DocumentSnapshot<Map<String, dynamic>>> profile(
+      String chat,
+      String otherUid,
+      ) {
     _checkAuth();
-    return _db.collection('users').doc(otherUid).snapshots();
+    return _chats.doc(chat).collection('members').doc(otherUid).snapshots();
+  }
+
+  Future<void> acknowledge(
+      String chat,
+      Timestamp time, {
+        bool read = false,
+      }) async {
+    _checkAuth();
+    final ref = _chats.doc(chat).collection('members').doc(uid);
+    await _db.runTransaction((tx) async {
+      final old = (await tx.get(ref)).data();
+      final changes = <String, dynamic>{};
+      for (final key in ['delivered', if (read) 'seen']) {
+        final previous = old?[key];
+        if (previous is! Timestamp || previous.compareTo(time) < 0)
+          changes[key] = time;
+      }
+      if (changes.isNotEmpty) tx.set(ref, changes, SetOptions(merge: true));
+    });
+  }
+
+  Future<void> sendMedia(String chat, Uint8List bytes, {int? seconds}) async {
+    _checkAuth();
+    if (bytes.isEmpty || bytes.length > 768000) {
+      throw ArgumentError('Choose a smaller photo or shorter recording.');
+    }
+    final room = _chats.doc(chat);
+    final msg = room.collection('messages').doc();
+    final batch = _db.batch();
+    batch.set(room.collection('media').doc(msg.id), {
+      'senderId': uid,
+      'bytes': Blob(bytes),
+    });
+    batch.set(msg, {
+      'senderId': uid,
+      'createdAt': FieldValue.serverTimestamp(),
+      'kind': seconds == null ? 'photo' : 'voice',
+      'text': seconds == null ? 'Photo' : 'Voice message',
+      'seconds': seconds ?? 0,
+    });
+    await batch.commit();
   }
 
   Future<void> send(String id, String text) async {
     _checkAuth();
     final value = text.trim();
-    if (value.isEmpty || value.length > 2000) throw ArgumentError('Invalid message');
+    if (value.isEmpty || value.length > 2000)
+      throw ArgumentError('Invalid message');
     await _chats.doc(id).collection('messages').add({
       'senderId': uid,
       'text': value,
@@ -113,10 +169,15 @@ class ChatInboxPreferences extends ChangeNotifier {
 
   static Future<Database> _open() async {
     final path = await getDatabasesPath();
-    return openDatabase('$path/lostloop_chat_inbox.db', version: 1,
-        onCreate: (db, version) async {
-          await db.execute('CREATE TABLE inbox_flags (uid TEXT NOT NULL, chat_id TEXT NOT NULL, read_through INTEGER NOT NULL DEFAULT 0, archived INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(uid, chat_id))');
-        });
+    return openDatabase(
+      '$path/lostloop_chat_inbox.db',
+      version: 1,
+      onCreate: (db, version) async {
+        await db.execute(
+          'CREATE TABLE inbox_flags (uid TEXT NOT NULL, chat_id TEXT NOT NULL, read_through INTEGER NOT NULL DEFAULT 0, archived INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(uid, chat_id))',
+        );
+      },
+    );
   }
 
   Future<void> load() async {
@@ -131,7 +192,11 @@ class ChatInboxPreferences extends ChangeNotifier {
 
   Future<void> _load() async {
     final db = await _database();
-    final rows = await db.query('inbox_flags', where: 'uid = ?', whereArgs: [uid]);
+    final rows = await db.query(
+      'inbox_flags',
+      where: 'uid = ?',
+      whereArgs: [uid],
+    );
     _readThrough.clear();
     _archived.clear();
     for (final row in rows) {
@@ -147,7 +212,8 @@ class ChatInboxPreferences extends ChangeNotifier {
   int readThrough(String id) => _readThrough[id] ?? 0;
 
   static int timestampMicros(Object? value) => value is Timestamp
-      ? value.seconds * 1000000 + value.nanoseconds ~/ 1000 : 0;
+      ? value.seconds * 1000000 + value.nanoseconds ~/ 1000
+      : 0;
 
   Future<void> markRead(String id, int timestamp) async {
     if (timestamp <= 0) return;
@@ -155,8 +221,14 @@ class ChatInboxPreferences extends ChangeNotifier {
     if (timestamp <= readThrough(id)) return;
     final db = await _database();
     await db.transaction((txn) async {
-      await txn.insert('inbox_flags', {'uid': uid, 'chat_id': id}, conflictAlgorithm: ConflictAlgorithm.ignore);
-      await txn.rawUpdate('UPDATE inbox_flags SET read_through = MAX(read_through, ?) WHERE uid = ? AND chat_id = ?', [timestamp, uid, id]);
+      await txn.insert('inbox_flags', {
+        'uid': uid,
+        'chat_id': id,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      await txn.rawUpdate(
+        'UPDATE inbox_flags SET read_through = MAX(read_through, ?) WHERE uid = ? AND chat_id = ?',
+        [timestamp, uid, id],
+      );
     });
     if (timestamp > readThrough(id)) {
       _readThrough[id] = timestamp;
@@ -168,8 +240,16 @@ class ChatInboxPreferences extends ChangeNotifier {
     await load();
     final db = await _database();
     await db.transaction((txn) async {
-      await txn.insert('inbox_flags', {'uid': uid, 'chat_id': id}, conflictAlgorithm: ConflictAlgorithm.ignore);
-      await txn.update('inbox_flags', {'archived': archived ? 1 : 0}, where: 'uid = ? AND chat_id = ?', whereArgs: [uid, id]);
+      await txn.insert('inbox_flags', {
+        'uid': uid,
+        'chat_id': id,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      await txn.update(
+        'inbox_flags',
+        {'archived': archived ? 1 : 0},
+        where: 'uid = ? AND chat_id = ?',
+        whereArgs: [uid, id],
+      );
     });
     if (archived) {
       _archived.add(id);
@@ -179,4 +259,3 @@ class ChatInboxPreferences extends ChangeNotifier {
     notifyListeners();
   }
 }
-
