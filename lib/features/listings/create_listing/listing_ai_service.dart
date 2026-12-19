@@ -14,7 +14,10 @@ import 'listing_draft.dart';
 
 /// Only called by Generate details. This class cannot publish a listing.
 class ListingAiService {
-  static const _origin = String.fromEnvironment('LOSTLOOP_API_ORIGIN');
+  static const _origin = String.fromEnvironment(
+      'LOSTLOOP_API_ORIGIN',
+    defaultValue: 'https://lost-loop-backend.vercel.app',
+  );
   static const _tokenTimeout = Duration(seconds: 12);
   static const _requestTimeout = Duration(seconds: 45);
 
