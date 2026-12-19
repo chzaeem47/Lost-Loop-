@@ -1,3 +1,5 @@
+import '../features/messaging/chat_activity.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../features/messaging/call_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +20,7 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
+  late final ChatActivity _activity;
   late int _index;
   final Map<int, Widget> _pages = {};
   int _searchVersion = 0;
@@ -25,6 +28,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    _activity.dispose();
     _activeTab.dispose();
     super.dispose();
   }
@@ -32,6 +36,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    _activity = ChatActivity(FirebaseAuth.instance.currentUser!.uid);
     _index = widget.initialIndex.clamp(0, 4).toInt();
     _activeTab.value = _index;
     _pages[_index] = _buildPage(_index);
@@ -44,7 +49,11 @@ class _MainShellState extends State<MainShell> {
       case 1:
         return SearchScreen(embedded: true, activeTab: _activeTab);
       case 2:
-        return ChatInbox(embedded: true, onOpenProfile: () => _selectTab(4));
+        return ChatInbox(
+          activity: _activity,
+          embedded: true,
+          onOpenProfile: () => _selectTab(4),
+        );
       case 3:
         return const MyListings(embedded: true);
       case 4:
@@ -115,9 +124,13 @@ class _MainShellState extends State<MainShell> {
               color: extendBehindNavigation
                   ? Colors.transparent
                   : AppbarWidget.background,
-              child: CustomBottomNavigation(
-                selectedIndex: _index,
-                onTabSelected: _selectTab,
+              child: ListenableBuilder(
+                listenable: _activity,
+                builder: (context, _) => CustomBottomNavigation(
+                  unreadChats: _activity.total,
+                  selectedIndex: _index,
+                  onTabSelected: _selectTab,
+                ),
               ),
             ),
           ),

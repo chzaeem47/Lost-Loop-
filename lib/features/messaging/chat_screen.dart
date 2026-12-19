@@ -1,3 +1,5 @@
+import 'chat_activity.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -85,14 +87,16 @@ Future<void> openListingChat(BuildContext context, ListingModel listing) async {
   );
 }
 
-enum _InboxFilter { all, unread, archived }
+enum _InboxFilter { all, unread, calls, archived }
 
 class ChatInbox extends StatefulWidget {
+  final ChatActivity? activity;
   final bool embedded;
   final VoidCallback? onOpenProfile;
   final VoidCallback? onOpenNotifications;
   const ChatInbox({
     super.key,
+    this.activity,
     this.embedded = false,
     this.onOpenProfile,
     this.onOpenNotifications,
@@ -112,6 +116,7 @@ class _ChatInboxState extends State<ChatInbox> {
   _profileSubscriptions = {};
   final Set<String> _previewErrors = {};
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _inboxSubscription;
+  ChatActivity? _activity;
   ChatService? _service;
   ChatInboxPreferences? _preferences;
   bool _loading = true;
@@ -138,6 +143,8 @@ class _ChatInboxState extends State<ChatInbox> {
       _loading = false;
       return;
     }
+    _activity = widget.activity ?? ChatActivity(uid);
+    _activity!.addListener(_preferencesChanged);
     _service = ChatService(uid);
     _preferences = ChatInboxPreferences.forUser(uid)
       ..addListener(_preferencesChanged);
@@ -214,7 +221,6 @@ class _ChatInboxState extends State<ChatInbox> {
               _latest.remove(id);
             } else {
               _latest[id] = messages.docs.first;
-              _received(service, id, messages.docs.first);
             }
           });
         },
@@ -253,6 +259,8 @@ class _ChatInboxState extends State<ChatInbox> {
     for (final sub in _profileSubscriptions.values) {
       sub.cancel();
     }
+    _activity?.removeListener(_preferencesChanged);
+    if (widget.activity == null) _activity?.dispose();
     _preferences?.removeListener(_preferencesChanged);
     _searchController.dispose();
     super.dispose();
@@ -262,18 +270,58 @@ class _ChatInboxState extends State<ChatInbox> {
     return _profiles[id];
   }
 
-  bool _unread(String id) {
-    final prefs = _preferences;
-    final message = _latest[id];
-    if (prefs == null ||
-        !prefs.loaded ||
-        message == null ||
-        _previewErrors.contains(id))
-      return false;
-    final data = message.data();
-    return data['senderId'] != _service!.uid &&
-        ChatInboxPreferences.timestampMicros(data['createdAt']) >
-            prefs.readThrough(id);
+  bool _unread(String id) => _activity?.counts(id).unread ?? false;
+  List<ChatDoc> _callRows() {
+    final query = _query.trim().toLowerCase();
+    final rows = <ChatDoc>[];
+    for (final id in _conversations.keys) {
+      final name = _name(_peer(id)).toLowerCase();
+      for (final doc in _activity!.history(id)) {
+        if (query.isEmpty ||
+            name.contains(query) ||
+            doc.data()['text'].toString().toLowerCase().contains(query))
+          rows.add(doc);
+      }
+    }
+    int time(ChatDoc doc) =>
+        ChatInboxPreferences.timestampMicros(doc.data()['createdAt']);
+    return rows..sort((a, b) => time(b).compareTo(time(a)));
+  }
+
+  Widget _callCard(ChatDoc doc) {
+    final d = doc.data(), id = doc.reference.parent.parent!.id;
+    final peer = _peer(id), mine = d['senderId'] == _service!.uid;
+    final missed = d['outcome'] == 'missed' && !mine;
+    final type = d['video'] == true ? 'video' : 'voice';
+    final action = missed
+        ? 'Missed'
+        : d['outcome'] == 'declined'
+        ? 'Declined'
+        : d['outcome'] == 'missed'
+        ? 'Unanswered'
+        : mine
+        ? 'Outgoing'
+        : 'Incoming';
+    final other = _service!.otherParticipant(_conversations[id]!);
+    return CustomChatCard(
+      key: ValueKey(doc.id),
+      name: _name(peer),
+      photoUrl: _photo(peer),
+      time: _timeLabel(d['createdAt']),
+      message: '$action $type call',
+      callRow: true,
+      redCall: missed,
+      onTap: () => _openChat(id),
+      onLongPress: other == null
+          ? null
+          : () => startLoopCall(
+        context,
+        id,
+        other,
+        _name(peer),
+        d['video'] == true,
+      ),
+    );
   }
 
   int _sortTime(String id) {
@@ -311,9 +359,8 @@ class _ChatInboxState extends State<ChatInbox> {
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(date.year, date.month, date.day);
     if (day == today)
-      return MaterialLocalizations.of(
-        context,
-      ).formatTimeOfDay(TimeOfDay.fromDateTime(date));
+      return MaterialLocalizations.of(context)
+          .formatTimeOfDay(TimeOfDay.fromDateTime(date));
     if (day == DateTime(today.year, today.month, today.day - 1))
       return 'Yesterday';
     return MaterialLocalizations.of(context).formatShortDate(date);
@@ -368,9 +415,9 @@ class _ChatInboxState extends State<ChatInbox> {
     }
   }
 
-  void _notice(String message) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(message)));
+  void _notice(String message) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
 
   // Concept C: separate light surfaces, with no large blue header.
   Widget _titleBar(int count) {
@@ -492,7 +539,6 @@ class _ChatInboxState extends State<ChatInbox> {
     ),
   );
 
-  // Three independent pills, without a surrounding container.
   Widget _filterBar() => SizedBox(
     height: _filterHeight,
     child: Row(
@@ -503,13 +549,15 @@ class _ChatInboxState extends State<ChatInbox> {
           'All',
           Icons.chat_bubble_outline_rounded,
         ),
-        const SizedBox(width: 9),
+        const SizedBox(width: 6),
         _filterButton(
           _InboxFilter.unread,
           'Unread',
-          Icons.person_outline_rounded,
+          Icons.mark_chat_unread_outlined,
         ),
-        const SizedBox(width: 9),
+        const SizedBox(width: 6),
+        _filterButton(_InboxFilter.calls, 'Calls', Icons.call_outlined),
+        const SizedBox(width: 6),
         _filterButton(
           _InboxFilter.archived,
           'Archived',
@@ -518,7 +566,6 @@ class _ChatInboxState extends State<ChatInbox> {
       ],
     ),
   );
-
   Widget _filterButton(_InboxFilter filter, String label, IconData icon) {
     final selected = _filter == filter;
     final color = selected ? Colors.white : _navy;
@@ -574,8 +621,12 @@ class _ChatInboxState extends State<ChatInbox> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(icon, size: 18, color: color),
-                        const SizedBox(width: 6),
+                        if (MediaQuery.sizeOf(context).width >= 420 ||
+                            filter == _InboxFilter.all ||
+                            filter == _InboxFilter.calls) ...[
+                          Icon(icon, size: 15, color: color),
+                          const SizedBox(width: 4),
+                        ],
                         Text(
                           label,
                           style: _font(
@@ -608,13 +659,21 @@ class _ChatInboxState extends State<ChatInbox> {
   }
 
   Widget _conversationTile(String id) {
+    final counts = _activity?.counts(id) ?? const ChatCounts();
     final profile = _peer(id);
     final last = _latest[id];
     final data = last?.data();
     final mine = data?['senderId'] == _service!.uid;
     final unread = _unread(id);
     final text = data?['text']?.toString().trim() ?? '';
-    final preview = _previewErrors.contains(id)
+    final call = data?['kind'] == 'call';
+    final preview = data?['openedAt'] != null
+        ? 'Opened'
+        : call && counts.missed > 0
+        ? (_conversations[id]?['listingTitle']?.toString() ?? 'Conversation')
+        : call && mine && data?['outcome'] == 'missed'
+        ? 'Unanswered call'
+        : _previewErrors.contains(id)
         ? 'Message preview unavailable'
         : text.isEmpty
         ? 'Start the conversation'
@@ -623,7 +682,11 @@ class _ChatInboxState extends State<ChatInbox> {
       data?['createdAt'] ?? _conversations[id]?['createdAt'],
     );
     final status =
-    !mine || last == null || text.isEmpty || _previewErrors.contains(id)
+    call ||
+        !mine ||
+        last == null ||
+        text.isEmpty ||
+        _previewErrors.contains(id)
         ? ChatMessageStatus.none
         : _receipt(last, profile);
     return CustomChatCard(
@@ -633,6 +696,11 @@ class _ChatInboxState extends State<ChatInbox> {
       message: preview,
       time: time,
       unread: unread,
+      messages: counts.messages,
+      missed: counts.missed,
+      callRow: call && counts.missed == 0,
+      redCall:
+      call && !mine && counts.missed == 0 && data?['outcome'] == 'missed',
       status: status,
       onTap: () => _openChat(id),
       onLongPress: () => _archive(id),
@@ -703,7 +771,10 @@ class _ChatInboxState extends State<ChatInbox> {
     final clearance = widget.embedded
         ? MediaQuery.paddingOf(context).bottom
         : MediaQuery.viewPaddingOf(context).bottom;
-    final ids = _service == null ? <String>[] : _visibleChats();
+    final calls = _filter == _InboxFilter.calls;
+    final rows = calls && _activity != null ? _callRows() : <ChatDoc>[];
+    final ids = _service == null || calls ? <String>[] : _visibleChats();
+    final rowCount = calls ? rows.length : ids.length;
     return Scaffold(
       backgroundColor: _background,
       // Reuse the same original app bar as Home, Search and Profile.
@@ -722,7 +793,7 @@ class _ChatInboxState extends State<ChatInbox> {
               parent: AlwaysScrollableScrollPhysics(),
             ),
             slivers: [
-              SliverToBoxAdapter(child: _header(ids.length)),
+              SliverToBoxAdapter(child: _header(rowCount)),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(23, 15, 23, 17),
@@ -780,11 +851,13 @@ class _ChatInboxState extends State<ChatInbox> {
                       child: CustomLoader(size: 80),
                     ),
                   )
-                else if (ids.isEmpty)
+                else if (rowCount == 0)
                     SliverToBoxAdapter(
                       child: _emptyState(
                         _query.isNotEmpty
                             ? 'No matching conversations.'
+                            : calls
+                            ? 'No calls yet.'
                             : _filter == _InboxFilter.archived
                             ? 'No archived conversations.'
                             : _filter == _InboxFilter.unread
@@ -801,13 +874,15 @@ class _ChatInboxState extends State<ChatInbox> {
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
                               (context, index) => Padding(
-                            key: ValueKey(ids[index]),
+                            key: ValueKey(calls ? rows[index].id : ids[index]),
                             padding: EdgeInsets.only(
-                              bottom: index == ids.length - 1 ? 0 : _chatCardGap,
+                              bottom: index == rowCount - 1 ? 0 : _chatCardGap,
                             ),
-                            child: _conversationTile(ids[index]),
+                            child: calls
+                                ? _callCard(rows[index])
+                                : _conversationTile(ids[index]),
                           ),
-                          childCount: ids.length,
+                          childCount: rowCount,
                         ),
                       ),
                     ),
@@ -929,6 +1004,7 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
     final time = ChatInboxPreferences.timestampMicros(
       docs.first.data()['createdAt'],
     );
+    if (time <= 0) return;
     if (time <= _scheduledRead) return;
     _scheduledRead = time;
     final chatId = id!;
@@ -941,10 +1017,15 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
         return;
       }
       try {
-        await _prefs.markRead(chatId, time);
-        final stamp = docs.first.data()['createdAt'];
-        if (stamp is Timestamp)
-          await widget.service.acknowledge(chatId, stamp, read: true);
+        await Future.wait([
+          _prefs.markRead(chatId, time),
+          if (docs.first.data()['createdAt'] is Timestamp)
+            widget.service.acknowledge(
+              chatId,
+              docs.first.data()['createdAt'] as Timestamp,
+              read: true,
+            ),
+        ]);
       } catch (e) {
         debugPrint('Unable to store local read state: $e');
         if (_scheduledRead == time) _scheduledRead = 0;
@@ -973,48 +1054,103 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
       return Scaffold(
         backgroundColor: _background,
         appBar: AppBar(
-          backgroundColor: _blue,
-          foregroundColor: Colors.white,
-          elevation: 0,
+          backgroundColor: const Color(0xffeff6ff),
           surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          toolbarHeight: 68,
+          leadingWidth: 63,
           titleSpacing: 0,
-          flexibleSpace: const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF1035D1), _blue, Color(0xFF087DE9)],
+          leading: Center(
+            child: Material(
+              shape: const CircleBorder(
+                side: BorderSide(color: Colors.white, width: 1.4),
+              ),
+              elevation: 2,
+              shadowColor: const Color(0x50143DF4),
+              color: const Color(0xffF9FCFF),
+              child: IconButton(
+                tooltip: 'Back',
+                onPressed: () => Navigator.maybePop(context),
+                icon: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  size: 21,
+                  color: _navy,
+                ),
               ),
             ),
           ),
           title: Row(
             children: [
-              ChatCardAvatar(url: _photo(profile), size: 38),
-              const SizedBox(width: 9),
+              ChatCardAvatar(url: _photo(profile), size: 42),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   name,
                   maxLines: 1,
-                  overflow: TextOverflow.fade,
                   softWrap: false,
-                  style: _font(
-                    17,
-                    color: Colors.white,
-                    weight: FontWeight.w600,
-                  ),
+                  overflow: TextOverflow.fade,
+                  style: _font(17, weight: FontWeight.w700),
                 ),
               ),
             ],
           ),
           actions: [
-            for (final video in [true, false])
-              IconButton(
-                tooltip: video ? 'Video call' : 'Voice call',
-                onPressed: id == null || other == null
-                    ? null
-                    : () => startLoopCall(context, id!, other, name, video),
-                icon: Icon(
-                  video ? Icons.videocam_outlined : Icons.call_outlined,
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: Material(
+                color: Colors.white,
+                shape: const StadiumBorder(),
+                elevation: 2,
+                shadowColor: const Color(0x50143DF4),
+                child: PopupMenuButton<bool>(
+                  enabled: id != null && other != null,
+                  tooltip: 'Call options',
+                  position: PopupMenuPosition.under,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(19),
+                  ),
+                  color: Colors.white,
+                  onSelected: (video) {
+                    FocusScope.of(context).unfocus();
+                    startLoopCall(context, id!, other!, name, video);
+                  },
+                  itemBuilder: (_) => [
+                    for (final video in [false, true])
+                      PopupMenuItem(
+                        value: video,
+                        child: Row(
+                          children: [
+                            Icon(
+                              video
+                                  ? Icons.videocam_outlined
+                                  : Icons.call_outlined,
+                              color: _blue,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              video ? 'Video call' : 'Voice call',
+                              style: _font(15),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                  child: const Padding(
+                    padding: EdgeInsets.fromLTRB(14, 12, 9, 12),
+                    child: Row(
+                      children: [
+                        Icon(Icons.call_outlined, color: _blue, size: 24),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 19,
+                          color: _blue,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
+            ),
           ],
         ),
         body: SafeArea(
@@ -1068,6 +1204,8 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
                     }
                     _markVisibleRead(docs);
                     return ListView.builder(
+                      keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                       controller: _messageScroll,
                       reverse: true,
                       padding: const EdgeInsets.all(14),
@@ -1116,13 +1254,13 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
                                     DateTime.now(),
                                   )
                                       ? 'Today'
-                                      : MaterialLocalizations.of(
-                                    context,
-                                  ).formatMediumDate(date),
+                                      : MaterialLocalizations.of(context)
+                                      .formatMediumDate(date),
                                   style: _font(12, color: _muted),
                                 ),
                               ),
                             MessageBubble(
+                              service: widget.service,
                               doc: doc,
                               mine: mine,
                               status: mine

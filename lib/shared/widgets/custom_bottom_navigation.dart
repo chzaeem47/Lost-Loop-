@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 class CustomBottomNavigation extends StatelessWidget {
   final int selectedIndex;
+  final int unreadChats;
   final ValueChanged<int>? onTabSelected;
   final VoidCallback? onAddPressed;
 
   const CustomBottomNavigation({
     super.key,
     this.selectedIndex = 0,
+    this.unreadChats = 0,
     this.onTabSelected,
     this.onAddPressed,
   });
@@ -27,9 +29,7 @@ class CustomBottomNavigation extends StatelessWidget {
 
       child: LayoutBuilder(
         builder: (context, constraints) {
-
-          final double scale =
-              constraints.maxWidth / _referenceWidth;
+          final double scale = constraints.maxWidth / _referenceWidth;
 
           return SizedBox(
             width: double.infinity,
@@ -47,7 +47,6 @@ class CustomBottomNavigation extends StatelessWidget {
                   clipBehavior: Clip.none,
 
                   children: [
-
                     // ============================
                     // MAIN NAVIGATION BACKGROUND
                     // ============================
@@ -61,7 +60,6 @@ class CustomBottomNavigation extends StatelessWidget {
                     // ============================
                     // HOME
                     // ============================
-
                     _buildTab(
                       index: 0,
                       centerX: 68,
@@ -72,7 +70,6 @@ class CustomBottomNavigation extends StatelessWidget {
                     // ============================
                     // SEARCH
                     // ============================
-
                     _buildTab(
                       index: 1,
                       centerX: 178,
@@ -83,7 +80,6 @@ class CustomBottomNavigation extends StatelessWidget {
                     // ============================
                     // MESSAGES
                     // ============================
-
                     _buildTab(
                       index: 2,
                       centerX: 400,
@@ -92,6 +88,44 @@ class CustomBottomNavigation extends StatelessWidget {
                     ),
 
                     // ============================
+                    if (unreadChats > 0)
+                      Positioned(
+                        top: 50,
+                        left: 410,
+                        child: IgnorePointer(
+                          child: Semantics(
+                            label: '$unreadChats unread chats',
+                            child: Container(
+                              alignment: Alignment.center,
+                              constraints: const BoxConstraints(
+                                minWidth: 30,
+                                minHeight: 30,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xffE02645),
+                                borderRadius: BorderRadius.circular(25),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 2.3,
+                                ),
+                              ),
+                              child: Text(
+                                unreadChats > 99 ? '99+' : '$unreadChats',
+                                textScaler: TextScaler.noScaling,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  height: 1,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     // PROFILE
                     // ============================
 
@@ -105,13 +139,7 @@ class CustomBottomNavigation extends StatelessWidget {
                     // ============================
                     // ELEVATED CENTER ADD BUTTON
                     // ============================
-
-                    Positioned(
-                      top: 6,
-                      left: 240,
-
-                      child: _buildAddButton(),
-                    ),
+                    Positioned(top: 6, left: 240, child: _buildAddButton()),
                   ],
                 ),
               ),
@@ -132,7 +160,6 @@ class CustomBottomNavigation extends StatelessWidget {
     required _NavigationIcon icon,
     required String label,
   }) {
-
     final bool isSelected = selectedIndex == index;
 
     return Positioned(
@@ -189,10 +216,7 @@ class CustomBottomNavigation extends StatelessWidget {
                         : null,
 
                     border: isSelected
-                        ? Border.all(
-                      color: const Color(0xFF83C4FF),
-                      width: 1.5,
-                    )
+                        ? Border.all(color: const Color(0xFF83C4FF), width: 1.5)
                         : null,
 
                     boxShadow: isSelected
@@ -212,9 +236,7 @@ class CustomBottomNavigation extends StatelessWidget {
 
                     painter: _NavigationIconPainter(
                       icon: icon,
-                      color: isSelected
-                          ? Colors.white
-                          : _iconColor,
+                      color: isSelected ? Colors.white : _iconColor,
                     ),
                   ),
                 ),
@@ -231,7 +253,6 @@ class CustomBottomNavigation extends StatelessWidget {
   // ==============================================
 
   Widget _buildAddButton() {
-
     return Tooltip(
       message: 'Add Item',
 
@@ -239,7 +260,6 @@ class CustomBottomNavigation extends StatelessWidget {
         button: true,
 
         child: Container(
-
           // Outer circular frame
           width: 94,
           height: 94,
@@ -253,11 +273,7 @@ class CustomBottomNavigation extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
 
-              colors: [
-                Color(0xFFF8FCFF),
-                Color(0xFFE5F2FF),
-                Color(0xFFBDDDFE),
-              ],
+              colors: [Color(0xFFF8FCFF), Color(0xFFE5F2FF), Color(0xFFBDDDFE)],
             ),
 
             boxShadow: [
@@ -277,7 +293,6 @@ class CustomBottomNavigation extends StatelessWidget {
           ),
 
           child: Container(
-
             decoration: BoxDecoration(
               shape: BoxShape.circle,
 
@@ -292,21 +307,12 @@ class CustomBottomNavigation extends StatelessWidget {
                   Color(0xFF2380F9),
                 ],
 
-                stops: [
-                  0.0,
-                  0.30,
-                  0.70,
-                  1.0,
-                ],
+                stops: [0.0, 0.30, 0.70, 1.0],
               ),
 
-              border: Border.all(
-                color: const Color(0xFF83C4FF),
-                width: 1.5,
-              ),
+              border: Border.all(color: const Color(0xFF83C4FF), width: 1.5),
 
               boxShadow: const [
-
                 BoxShadow(
                   color: Color(0x604A9EFF),
                   blurRadius: 10,
@@ -358,47 +364,33 @@ class CustomBottomNavigation extends StatelessWidget {
 // ==============================================
 
 class _NavigationBackgroundPainter extends CustomPainter {
-
   const _NavigationBackgroundPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-
     canvas.save();
 
-    canvas.scale(
-      size.width / 572,
-      size.height / 148,
-    );
+    canvas.scale(size.width / 572, size.height / 148);
 
     // Rounded floating pill with raised center shoulders.
     final Path background = Path()
-
       ..moveTo(58, 39)
       ..lineTo(222, 39)
-
     // Left shoulder around the central button
       ..cubicTo(240, 39, 239, 18, 260, 10)
-
     // Raised center
       ..quadraticBezierTo(287, -1, 314, 10)
-
     // Right shoulder around the central button
       ..cubicTo(335, 18, 334, 39, 352, 39)
-
       ..lineTo(518, 39)
-
     // Right rounded edge
       ..cubicTo(545, 39, 566, 60, 566, 86.5)
       ..cubicTo(566, 113, 545, 134, 518, 134)
-
     // Bottom edge
       ..lineTo(58, 134)
-
     // Left rounded edge
       ..cubicTo(31, 134, 10, 113, 10, 86.5)
       ..cubicTo(10, 60, 31, 39, 58, 39)
-
       ..close();
 
     // ==========================================
@@ -407,15 +399,9 @@ class _NavigationBackgroundPainter extends CustomPainter {
 
     final Paint shadowPaint = Paint()
       ..color = const Color(0x7082A9E8)
-      ..maskFilter = const MaskFilter.blur(
-        BlurStyle.normal,
-        7,
-      );
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
 
-    canvas.drawPath(
-      background.shift(const Offset(0, 8)),
-      shadowPaint,
-    );
+    canvas.drawPath(background.shift(const Offset(0, 8)), shadowPaint);
 
     // ==========================================
     // SECONDARY DEPTH SHADOW
@@ -423,15 +409,9 @@ class _NavigationBackgroundPainter extends CustomPainter {
 
     final Paint depthShadow = Paint()
       ..color = const Color(0x4081A9EC)
-      ..maskFilter = const MaskFilter.blur(
-        BlurStyle.normal,
-        3,
-      );
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
 
-    canvas.drawPath(
-      background.shift(const Offset(0, 3)),
-      depthShadow,
-    );
+    canvas.drawPath(background.shift(const Offset(0, 3)), depthShadow);
 
     // ==========================================
     // ICY BLUE BACKGROUND GRADIENT
@@ -439,31 +419,16 @@ class _NavigationBackgroundPainter extends CustomPainter {
 
     final Paint backgroundPaint = Paint()
       ..isAntiAlias = true
-
       ..shader = const LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
 
-        colors: [
-          Color(0xFFF5FAFF),
-          Color(0xFFF0F6FF),
-          Color(0xFFE9F0FD),
-        ],
+        colors: [Color(0xFFF5FAFF), Color(0xFFF0F6FF), Color(0xFFE9F0FD)],
 
-        stops: [
-          0.0,
-          0.45,
-          1.0,
-        ],
+        stops: [0.0, 0.45, 1.0],
+      ).createShader(const Rect.fromLTWH(0, 0, 572, 134));
 
-      ).createShader(
-        const Rect.fromLTWH(0, 0, 572, 134),
-      );
-
-    canvas.drawPath(
-      background,
-      backgroundPaint,
-    );
+    canvas.drawPath(background, backgroundPaint);
 
     // ==========================================
     // SOFT WHITE OUTER HIGHLIGHT
@@ -473,70 +438,44 @@ class _NavigationBackgroundPainter extends CustomPainter {
       ..isAntiAlias = true
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
-
       ..shader = const LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
 
-        colors: [
-          Color(0xFFFFFFFF),
-          Color(0xCFFFFFFF),
-          Color(0x60FFFFFF),
-        ],
+        colors: [Color(0xFFFFFFFF), Color(0xCFFFFFFF), Color(0x60FFFFFF)],
+      ).createShader(const Rect.fromLTWH(0, 0, 572, 134));
 
-      ).createShader(
-        const Rect.fromLTWH(0, 0, 572, 134),
-      );
-
-    canvas.drawPath(
-      background,
-      borderPaint,
-    );
+    canvas.drawPath(background, borderPaint);
 
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(
-      covariant _NavigationBackgroundPainter oldDelegate,
-      ) => false;
+  bool shouldRepaint(covariant _NavigationBackgroundPainter oldDelegate) =>
+      false;
 }
 
 // ==============================================
 // NAVIGATION ICON TYPES
 // ==============================================
 
-enum _NavigationIcon {
-  home,
-  search,
-  add,
-  messages,
-  profile,
-}
+enum _NavigationIcon { home, search, add, messages, profile }
 
 // ==============================================
 // CUSTOM OUTLINE ICONS
 // ==============================================
 
 class _NavigationIconPainter extends CustomPainter {
-
   final _NavigationIcon icon;
   final Color color;
 
-  const _NavigationIconPainter({
-    required this.icon,
-    required this.color,
-  });
+  const _NavigationIconPainter({required this.icon, required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
-
     canvas.save();
 
-    canvas.scale(
-      size.width / 40,
-      size.height / 40,
-    );
+    canvas.scale(size.width / 40, size.height / 40);
 
     final Paint paint = Paint()
       ..color = color
@@ -547,13 +486,11 @@ class _NavigationIconPainter extends CustomPainter {
       ..isAntiAlias = true;
 
     switch (icon) {
-
     // ========================================
     // HOME OUTLINE
     // ========================================
 
       case _NavigationIcon.home:
-
         final Path roof = Path()
           ..moveTo(3, 19)
           ..lineTo(20, 4)
@@ -579,18 +516,9 @@ class _NavigationIconPainter extends CustomPainter {
     // ========================================
 
       case _NavigationIcon.search:
+        canvas.drawCircle(const Offset(16, 16), 12, paint);
 
-        canvas.drawCircle(
-          const Offset(16, 16),
-          12,
-          paint,
-        );
-
-        canvas.drawLine(
-          const Offset(25, 25),
-          const Offset(35, 35),
-          paint,
-        );
+        canvas.drawLine(const Offset(25, 25), const Offset(35, 35), paint);
 
         break;
 
@@ -599,20 +527,11 @@ class _NavigationIconPainter extends CustomPainter {
     // ========================================
 
       case _NavigationIcon.add:
-
         paint.strokeWidth = 3.8;
 
-        canvas.drawLine(
-          const Offset(5, 20),
-          const Offset(35, 20),
-          paint,
-        );
+        canvas.drawLine(const Offset(5, 20), const Offset(35, 20), paint);
 
-        canvas.drawLine(
-          const Offset(20, 5),
-          const Offset(20, 35),
-          paint,
-        );
+        canvas.drawLine(const Offset(20, 5), const Offset(20, 35), paint);
 
         break;
 
@@ -621,26 +540,16 @@ class _NavigationIconPainter extends CustomPainter {
     // ========================================
 
       case _NavigationIcon.messages:
-
         final Path message = Path()
-
           ..moveTo(10, 5)
           ..lineTo(30, 5)
-
           ..quadraticBezierTo(36, 5, 36, 11)
-
           ..lineTo(36, 24)
-
           ..quadraticBezierTo(36, 29, 30, 29)
-
           ..lineTo(17, 29)
-
           ..lineTo(5, 37)
-
           ..lineTo(5, 11)
-
           ..quadraticBezierTo(5, 5, 10, 5)
-
           ..close();
 
         canvas.drawPath(message, paint);
@@ -652,29 +561,17 @@ class _NavigationIconPainter extends CustomPainter {
     // ========================================
 
       case _NavigationIcon.profile:
-
-        canvas.drawCircle(
-          const Offset(20, 10),
-          7.5,
-          paint,
-        );
+        canvas.drawCircle(const Offset(20, 10), 7.5, paint);
 
         final Path body = Path()
-
           ..moveTo(6, 34)
           ..lineTo(6, 29)
-
           ..cubicTo(6, 23, 12, 21, 20, 21)
           ..cubicTo(28, 21, 34, 23, 34, 29)
-
           ..lineTo(34, 34)
-
           ..quadraticBezierTo(34, 37, 31, 37)
-
           ..lineTo(9, 37)
-
           ..quadraticBezierTo(6, 37, 6, 34)
-
           ..close();
 
         canvas.drawPath(body, paint);
@@ -686,10 +583,7 @@ class _NavigationIconPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(
-      covariant _NavigationIconPainter oldDelegate,
-      ) {
-    return oldDelegate.icon != icon ||
-        oldDelegate.color != color;
+  bool shouldRepaint(covariant _NavigationIconPainter oldDelegate) {
+    return oldDelegate.icon != icon || oldDelegate.color != color;
   }
 }

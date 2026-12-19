@@ -15,6 +15,8 @@ class CustomChatCard extends StatelessWidget {
   final String message;
   final String time;
   final bool unread;
+  final int messages, missed;
+  final bool callRow, redCall;
   final ChatMessageStatus status;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
@@ -26,11 +28,35 @@ class CustomChatCard extends StatelessWidget {
     required this.message,
     required this.time,
     this.unread = false,
+    this.messages = 0,
+    this.missed = 0,
+    this.callRow = false,
+    this.redCall = false,
     this.status = ChatMessageStatus.none,
     required this.onTap,
     this.onLongPress,
   });
 
+  Widget badge(int n, Color color, String label) => Semantics(
+    label: '$n $label',
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      constraints: const BoxConstraints(minWidth: 19, minHeight: 19),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(40),
+      ),
+      child: Text(
+        n > 99 ? '99+' : '$n',
+        style: const TextStyle(
+          fontSize: 11,
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    ),
+  );
   // Adjust only these values to resize the cards.
   static const double avatarSize = 40;
   static const double cornerRadius = 18;
@@ -120,7 +146,9 @@ class CustomChatCard extends StatelessWidget {
                               style: GoogleFonts.ibmPlexSans(
                                 fontSize: timeSize,
                                 color: unread ? _blue : _muted,
-                                fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
+                                fontWeight: unread
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
                               ),
                             ),
                           ),
@@ -129,6 +157,16 @@ class CustomChatCard extends StatelessWidget {
                       const SizedBox(height: textGap),
                       Row(
                         children: [
+                          if (callRow) ...[
+                            Icon(
+                              redCall
+                                  ? Icons.call_missed_rounded
+                                  : Icons.phone_in_talk_rounded,
+                              size: 16,
+                              color: redCall ? const Color(0xffD42040) : _blue,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
                           if (status != ChatMessageStatus.none) ...[
                             _MessageStatusIcon(status: status),
                             const SizedBox(width: 4),
@@ -140,26 +178,50 @@ class CustomChatCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.ibmPlexSans(
                                 fontSize: messageSize,
-                                color: _muted,
-                                fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
+                                color: redCall
+                                    ? const Color(0xffD42040)
+                                    : _muted,
+                                fontWeight: unread
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
                               ),
                             ),
                           ),
-                          if (unread) ...[
-                            const SizedBox(width: 8),
-                            Semantics(
-                              label: 'Unread message',
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: _blue,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: SizedBox(width: 10, height: 10),
-                              ),
-                            ),
+                          if (messages > 0) ...[
+                            const SizedBox(width: 5),
+                            badge(messages, _blue, 'unread messages'),
                           ],
                         ],
                       ),
+                      if (missed > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.call_missed_rounded,
+                                size: 17,
+                                color: Color(0xffD42040),
+                              ),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(
+                                  missed == 1 ? 'Missed call' : 'Missed calls',
+                                  style: GoogleFonts.ibmPlexSans(
+                                    fontSize: 12,
+                                    color: const Color(0xffD42040),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              badge(
+                                missed,
+                                const Color(0xffD42040),
+                                'missed calls',
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -183,17 +245,33 @@ class _MessageStatusIcon extends StatelessWidget {
       case ChatMessageStatus.none:
         return const SizedBox.shrink();
       case ChatMessageStatus.pending:
-        return const Icon(Icons.schedule_rounded,
-            size: 15, color: _muted, semanticLabel: 'Sending');
+        return const Icon(
+          Icons.schedule_rounded,
+          size: 15,
+          color: _muted,
+          semanticLabel: 'Sending',
+        );
       case ChatMessageStatus.sent:
-        return const Icon(Icons.done_rounded,
-            size: 16, color: _navy, semanticLabel: 'Sent');
+        return const Icon(
+          Icons.done_rounded,
+          size: 16,
+          color: _navy,
+          semanticLabel: 'Sent',
+        );
       case ChatMessageStatus.delivered:
-        return const Icon(Icons.done_all_rounded,
-            size: 17, color: _navy, semanticLabel: 'Delivered');
+        return const Icon(
+          Icons.done_all_rounded,
+          size: 17,
+          color: _navy,
+          semanticLabel: 'Delivered',
+        );
       case ChatMessageStatus.seen:
-        return const Icon(Icons.done_all_rounded,
-            size: 17, color: _blue, semanticLabel: 'Seen');
+        return const Icon(
+          Icons.done_all_rounded,
+          size: 17,
+          color: _blue,
+          semanticLabel: 'Seen',
+        );
     }
   }
 }
@@ -204,12 +282,33 @@ class ChatCardAvatar extends StatelessWidget {
   const ChatCardAvatar({super.key, this.url, required this.size});
   @override
   Widget build(BuildContext context) {
-    final fallback = Center(child: Icon(Icons.person_outline_rounded, color: _blue, size: size * .53));
+    final fallback = Center(
+      child: Icon(Icons.person_outline_rounded, color: _blue, size: size * .53),
+    );
     final value = url?.trim() ?? '';
-    return Container(width: size, height: size, padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFF5FAFF), border: Border.all(color: Colors.white)),
-      child: ClipOval(child: ColoredBox(color: const Color(0xFFD4E4FC), child: value.isEmpty ? fallback : Image.network(value, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback, frameBuilder: (_, child, frame, sync) => sync || frame != null ? child : fallback))),
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: const Color(0xFFF5FAFF),
+        border: Border.all(color: Colors.white),
+      ),
+      child: ClipOval(
+        child: ColoredBox(
+          color: const Color(0xFFD4E4FC),
+          child: value.isEmpty
+              ? fallback
+              : Image.network(
+            value,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => fallback,
+            frameBuilder: (_, child, frame, sync) =>
+            sync || frame != null ? child : fallback,
+          ),
+        ),
+      ),
     );
   }
 }
-

@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -107,13 +111,56 @@ class ChatService {
     });
   }
 
-  Future<void> sendMedia(String chat, Uint8List bytes, {int? seconds}) async {
+  Future<Uint8List> _request(Map<String, dynamic> data) async {
+    _checkAuth();
+    final user = FirebaseAuth.instance.currentUser!;
+    final token = await user.getIdToken();
+    _checkAuth();
+    final project = Firebase.app().options.projectId;
+    final response = await http
+        .post(
+      Uri.https('us-central1-$project.cloudfunctions.net', '/loopMedia'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode(data),
+    )
+        .timeout(const Duration(seconds: 40));
+    _checkAuth();
+    if (response.statusCode == 410) throw StateError('Already opened');
+    if (response.statusCode != 200 && response.statusCode != 204) {
+      throw StateError('One-time service returned ${response.statusCode}');
+    }
+    return response.bodyBytes;
+  }
+
+  Future<Uint8List> openOnce(String chat, String id) =>
+      _request({'op': 'open', 'chat': chat, 'message': id});
+
+  Future<void> sendMedia(
+      String chat,
+      Uint8List bytes, {
+        int? seconds,
+        bool once = false,
+      }) async {
     _checkAuth();
     if (bytes.isEmpty || bytes.length > 768000) {
       throw ArgumentError('Choose a smaller photo or shorter recording.');
     }
     final room = _chats.doc(chat);
     final msg = room.collection('messages').doc();
+    if (once) {
+      await _request({
+        'op': 'send',
+        'chat': chat,
+        'message': msg.id,
+        'bytes': base64Encode(bytes),
+        'kind': seconds == null ? 'photo' : 'voice',
+        'seconds': seconds ?? 0,
+      });
+      return;
+    }
     final batch = _db.batch();
     batch.set(room.collection('media').doc(msg.id), {
       'senderId': uid,
