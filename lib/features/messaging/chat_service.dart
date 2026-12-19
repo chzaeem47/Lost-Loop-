@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -51,11 +52,15 @@ class ChatService {
     return _chats.where('participants', arrayContains: uid).snapshots();
   }
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> messages(String id, int limit) {
+  Stream<QuerySnapshot<Map<String, dynamic>>> messages(
+      String id,
+      int limit, {
+        Timestamp? after,
+      }) {
     _checkAuth();
-    return _chats
-        .doc(id)
-        .collection('messages')
+    Query<_Data> query = _chats.doc(id).collection('messages');
+    if (after != null) query = query.where('createdAt', isGreaterThan: after);
+    return query
         .orderBy('createdAt', descending: true)
         .limit(limit)
         .snapshots(includeMetadataChanges: true);
@@ -186,6 +191,108 @@ class ChatService {
       'text': value,
       'createdAt': FieldValue.serverTimestamp(),
     });
+  }
+}
+
+/// A block belongs to the account, not to a listing. The other party can
+/// check this pair, but cannot browse anyone else's list.
+class ChatAccess {
+  final bool mine, theirs;
+  const ChatAccess(this.mine, this.theirs);
+  bool get allowed => !mine && !theirs;
+}
+
+typedef _Data = Map<String, dynamic>;
+
+extension ConversationControls on ChatService {
+  CollectionReference<_Data> _blocks(String owner) =>
+      _db.collection('users').doc(owner).collection('blocked');
+
+  CollectionReference<_Data> get _deletions =>
+      _db.collection('users').doc(uid).collection('clearedChats');
+
+  Stream<QuerySnapshot<_Data>> blockedUsers() {
+    _checkAuth();
+    return _blocks(uid).orderBy('since', descending: true).snapshots();
+  }
+
+  Future<void> setBlocked(String peer, String chat, bool block) async {
+    _checkAuth();
+    if (peer == uid || peer.isEmpty) throw ArgumentError('Invalid user');
+    final ref = _blocks(uid).doc(peer);
+    if (block) {
+      await ref.set({'chat': chat, 'since': FieldValue.serverTimestamp()});
+    } else {
+      await ref.delete();
+    }
+  }
+
+  Future<ChatAccess> checkAccess(String peer) async {
+    _checkAuth();
+    const server = GetOptions(source: Source.server);
+    final results = await Future.wait([
+      _blocks(uid).doc(peer).get(server),
+      _blocks(peer).doc(uid).get(server),
+    ]);
+    _checkAuth();
+    return ChatAccess(results.first.exists, results.last.exists);
+  }
+
+  Stream<ChatAccess> watchAccess(String peer) {
+    _checkAuth();
+    final subs = <StreamSubscription<DocumentSnapshot<_Data>>>[];
+    late final StreamController<ChatAccess> controller;
+    bool? mine, theirs;
+    void publish() {
+      if (mine != null && theirs != null) {
+        controller.add(ChatAccess(mine!, theirs!));
+      }
+    }
+
+    controller = StreamController<ChatAccess>(
+      onListen: () {
+        subs.add(
+          _blocks(uid).doc(peer).snapshots().listen((snap) {
+            mine = snap.exists;
+            publish();
+          }, onError: controller.addError),
+        );
+        subs.add(
+          _blocks(peer).doc(uid).snapshots().listen((snap) {
+            theirs = snap.exists;
+            publish();
+          }, onError: controller.addError),
+        );
+      },
+      onCancel: () async {
+        for (final sub in subs) {
+          await sub.cancel();
+        }
+      },
+    );
+    return controller.stream;
+  }
+
+  // "Delete for me" stores a private server timestamp, never deletes the
+  // room or the other participant's history. A new message reopens the row.
+  Future<void> clearForMe(String chat) async {
+    _checkAuth();
+    await _deletions.doc(chat).set({'through': FieldValue.serverTimestamp()});
+  }
+
+  Stream<QuerySnapshot<_Data>> clearedChats() {
+    _checkAuth();
+    return _deletions.snapshots(includeMetadataChanges: true);
+  }
+
+  Stream<Timestamp?> clearedThrough(String chat) {
+    _checkAuth();
+    return _deletions
+        .doc(chat)
+        .snapshots(includeMetadataChanges: true)
+        .where((d) => !d.metadata.hasPendingWrites)
+        .map((d) => d.data()?['through'] as Timestamp?)
+        .distinct();
   }
 }
 

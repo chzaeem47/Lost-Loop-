@@ -1,6 +1,6 @@
 import 'chat_screen.dart' show ChatRoom;
 
-import 'dart:ui' show ImageFilter;
+import 'call_layout.dart';
 
 import 'chat_audio.dart';
 
@@ -32,6 +32,21 @@ Future<void> _settle(
     if (d == null || d['state'] != 'ringing') {
       if (answer != null) throw StateError('Call already handled');
       if (d != null && !unansweredOnly) tx.delete(ref);
+      return;
+    }
+    // A block can arrive while the offer is ringing. Clear it quietly,
+    // without adding an unread missed-call event after a block.
+    final caller = d['caller'] as String, callee = d['callee'] as String;
+    final users = ref.firestore.collection('users');
+    final from = await tx.get(
+      users.doc(caller).collection('blocked').doc(callee),
+    );
+    final to = await tx.get(
+      users.doc(callee).collection('blocked').doc(caller),
+    );
+    if (from.exists || to.exists) {
+      if (answer != null) throw StateError('Call unavailable');
+      tx.delete(ref);
       return;
     }
     final outcome = answer != null
@@ -88,22 +103,43 @@ Future<void> startLoopCall(
     }) async {
   final uid = FirebaseAuth.instance.currentUser?.uid;
   if (_busy || uid == null) return;
-  if (ChatAudio.recording) {
-    if (invite != null) await _end(invite.reference, unansweredOnly: true);
-    if (context.mounted)
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            invite == null
-                ? 'Finish your voice note first.'
-                : 'Missed call while recording a voice note.',
-          ),
-        ),
-      );
-    return;
-  }
   _busy = true;
   try {
+    final access = await ChatService(
+      uid,
+    ).checkAccess(peer).timeout(const Duration(seconds: 10));
+    if (!access.allowed) {
+      if (invite != null) {
+        await _end(invite.reference, unansweredOnly: true);
+      } else if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              access.mine
+                  ? 'Unblock this account to call.'
+                  : 'Calls are unavailable.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    if (!context.mounted || FirebaseAuth.instance.currentUser?.uid != uid)
+      return;
+    if (ChatAudio.recording) {
+      if (invite != null) await _end(invite.reference, unansweredOnly: true);
+      if (context.mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              invite == null
+                  ? 'Finish your voice note first.'
+                  : 'Missed call while recording a voice note.',
+            ),
+          ),
+        );
+      return;
+    }
     try {
       await ChatAudio.pause();
     } catch (_) {}
@@ -126,6 +162,9 @@ Future<void> startLoopCall(
     if (!context.mounted || FirebaseAuth.instance.currentUser?.uid != uid)
       return;
     void openChat() {
+      if (context.mounted &&
+          context.findAncestorWidgetOfExactType<ChatRoom>() != null)
+        return;
       if (!context.mounted || FirebaseAuth.instance.currentUser?.uid != uid)
         return;
       Navigator.of(context).push(
@@ -159,6 +198,14 @@ Future<void> startLoopCall(
         );
       });
     }
+  } catch (e) {
+    debugPrint('Call access: $e');
+    if (context.mounted && invite == null)
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to start a call. Check your connection.'),
+        ),
+      );
   } finally {
     _busy = false;
   }
@@ -307,6 +354,8 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
   MediaStream? media;
   StreamSubscription<DocumentSnapshot<_Map>>? sub;
   StreamSubscription<User?>? auth;
+  StreamSubscription<ChatAccess>? access;
+  bool flipping = false, switchingOutput = false, frontCamera = true;
   Timer? timeout, elapsed, disconnect;
   late String name = widget.name;
   bool get incoming => widget.offer != null;
@@ -321,8 +370,9 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
       ready = false;
   int seconds = 0;
   late String label = incoming ? 'Incoming' : 'Calling';
-  late final profile = ChatService(widget.uid)
-      .profile(widget.chat, widget.peer);
+  late final profile = ChatService(
+    widget.uid,
+  ).profile(widget.chat, widget.peer);
   @override
   void initState() {
     super.initState();
@@ -330,6 +380,16 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
     auth = FirebaseAuth.instance.authStateChanges().listen((u) {
       if (u?.uid != widget.uid) leave();
     });
+    access = ChatService(widget.uid)
+        .watchAccess(widget.peer)
+        .listen(
+          (pair) {
+        if (!pair.allowed && mounted && !finished) leave('Call ended');
+      },
+      onError: (Object e) {
+        if (mounted && !finished) leave('Call unavailable.');
+      },
+    );
     arm(50);
     if (incoming) {
       watch();
@@ -513,8 +573,9 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
     if (!mounted) return;
     final route = ModalRoute.of<String>(context);
     if (message != null)
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     if (route != null && route.isActive)
       Navigator.of(context).removeRoute(route, action);
   }
@@ -537,6 +598,7 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     if (!finished) _end(widget.ref, unansweredOnly: incoming && !acceptedHere);
     finished = true;
+    access?.cancel();
     auth?.cancel();
     sub?.cancel();
     timeout?.cancel();
@@ -546,283 +608,103 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Widget control(
-      String label,
-      IconData icon,
-      VoidCallback? action, {
-        Color? fill,
-        double size = 52,
-        bool caption = false,
-      }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ClipOval(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 13, sigmaY: 13),
-            child: Material(
-              color: fill ?? const Color(0x44FFFFFF),
-              shape: const CircleBorder(
-                side: BorderSide(width: 1.3, color: Color(0x50FFFFFF)),
-              ),
-              child: SizedBox.square(
-                dimension: size,
-                child: IconButton(
-                  onPressed: action,
-                  tooltip: label,
-                  icon: Icon(icon, size: size * .46, color: Colors.white),
-                ),
-              ),
-            ),
-          ),
-        ),
-        if (caption) ...[
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-              shadows: [Shadow(blurRadius: 5)],
-            ),
-          ),
-        ],
-      ],
-    );
+  void _mute() {
+    if (finished || media == null) return;
+    setState(() => muted = !muted);
+    for (final t in media!.getAudioTracks()) {
+      t.enabled = !muted;
+    }
+  }
+
+  void _camera() {
+    if (finished || media == null || !widget.video) return;
+    setState(() => camera = !camera);
+    for (final t in media!.getVideoTracks()) {
+      t.enabled = camera;
+    }
+  }
+
+  Future<void> _speaker() async {
+    if (finished || switchingOutput) return;
+    switchingOutput = true;
+    try {
+      final next = !speaker;
+      await Helper.setSpeakerphoneOn(next);
+      if (mounted && !finished) setState(() => speaker = next);
+    } catch (_) {
+      _notice('Could not switch audio output.');
+    } finally {
+      switchingOutput = false;
+    }
+  }
+
+  Future<void> _flip() async {
+    if (finished || flipping || !camera || media == null) return;
+    final tracks = media!.getVideoTracks();
+    if (tracks.isEmpty) return;
+    flipping = true;
+    try {
+      final front = await Helper.switchCamera(tracks.first);
+      if (mounted && !finished) setState(() => frontCamera = front);
+    } catch (_) {
+      _notice('Unable to switch camera.');
+    } finally {
+      flipping = false;
+    }
+  }
+
+  void _notice(String text) {
+    if (mounted && !finished)
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   @override
   Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<_Map>>(
     stream: profile,
     builder: (context, snap) {
-      final profileData = snap.data?.data();
-      final n = profileData?['name']?.toString().trim() ?? '';
-      final url = profileData?['photoURL']?.toString().trim() ?? '';
-      final title = n.isEmpty ? name : n;
-      final videoVisible = ready && connected;
-      final small = MediaQuery.sizeOf(context).height < 540;
+      final p = snap.data?.data();
+      final n = p?['name']?.toString().trim() ?? '';
       final time =
           '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-      Widget rail(Widget a, Widget b) => Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          Expanded(child: a),
-          Expanded(child: b),
-        ],
-      );
-      return Scaffold(
-        backgroundColor: const Color(0xff092486),
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xff438AFF),
-                    Color(0xff143DF4),
-                    Color(0xff051642),
-                  ],
-                ),
-              ),
-            ),
-            if (!videoVisible && url.isNotEmpty)
-              Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-              ),
-            if (!videoVisible && url.isEmpty)
-              const Center(
-                child: Icon(
-                  Icons.person_rounded,
-                  size: 210,
-                  color: Colors.white24,
-                ),
-              ),
-            if (videoVisible)
-              RTCVideoView(
-                remote,
-                objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
-              ),
-            const IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0xb0071957),
-                      Color(0x05001958),
-                      Color(0x29051c69),
-                      Color(0xd304123b),
-                    ],
-                    stops: [0, .36, .60, 1],
-                  ),
-                ),
-              ),
-            ),
-            SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  12,
-                  small ? 5 : 34,
-                  12,
-                  small ? 6 : 35,
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      connected
-                          ? time
-                          : '$label ${widget.video ? 'video' : 'voice'} call',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        shadows: [Shadow(blurRadius: 6)],
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    SizedBox(
-                      height: small || videoVisible ? 32 : 58,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          title,
-                          style: TextStyle(
-                            fontSize: small || videoVisible ? 24 : 43,
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                            shadows: const [Shadow(blurRadius: 10)],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    if (waiting) ...[
-                      rail(
-                        control(
-                          'Message',
-                          Icons.chat_bubble_rounded,
-                              () => leave(null, true, 'message'),
-                          size: small ? 44 : 50,
-                          caption: true,
-                        ),
-                        control(
-                          'Remind Me',
-                          Icons.alarm_rounded,
-                              () => leave(null, true, 'remind'),
-                          size: small ? 44 : 50,
-                          caption: true,
-                        ),
-                      ),
-                      SizedBox(height: small ? 10 : 35),
-                      rail(
-                        control(
-                          'Decline',
-                          Icons.call_end_rounded,
-                              () => leave(null, true, 'decline'),
-                          fill: const Color(0xffe22440),
-                          size: small ? 55 : 82,
-                          caption: true,
-                        ),
-                        control(
-                          'Accept',
-                          Icons.call_rounded,
-                          connect,
-                          fill: const Color(0xff143df4),
-                          size: small ? 55 : 82,
-                          caption: true,
-                        ),
-                      ),
-                    ] else
-                      Wrap(
-                        spacing: 9,
-                        runSpacing: 8,
-                        alignment: WrapAlignment.center,
-                        children: [
-                          if (media != null) ...[
-                            control(
-                              muted ? 'Unmute' : 'Mute',
-                              muted ? Icons.mic_off : Icons.mic,
-                                  () {
-                                setState(() => muted = !muted);
-                                for (final t in media!.getAudioTracks()) {
-                                  t.enabled = !muted;
-                                }
-                              },
-                              fill: muted ? const Color(0xff143df4) : null,
-                            ),
-                            control(
-                              'Speaker',
-                              speaker ? Icons.volume_up : Icons.hearing,
-                                  () async {
-                                try {
-                                  await Helper.setSpeakerphoneOn(!speaker);
-                                  if (mounted)
-                                    setState(() => speaker = !speaker);
-                                } catch (_) {}
-                              },
-                              fill: speaker ? const Color(0xff143df4) : null,
-                            ),
-                            if (widget.video)
-                              control(
-                                'Toggle camera',
-                                camera ? Icons.videocam : Icons.videocam_off,
-                                    () {
-                                  setState(() => camera = !camera);
-                                  for (final t in media!.getVideoTracks()) {
-                                    t.enabled = camera;
-                                  }
-                                },
-                              ),
-                            if (widget.video)
-                              control(
-                                'Switch camera',
-                                Icons.cameraswitch,
-                                    () async {
-                                  final tracks = media!.getVideoTracks();
-                                  if (tracks.isNotEmpty)
-                                    await Helper.switchCamera(tracks.first);
-                                },
-                              ),
-                          ],
-                          control(
-                            'End call',
-                            Icons.call_end,
-                                () => leave(),
-                            fill: const Color(0xffe22440),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            if (ready && media != null && camera)
-              Positioned(
-                right: 16,
-                top: MediaQuery.paddingOf(context).top + (small ? 66 : 122),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: SizedBox(
-                    width: small ? 66 : 92,
-                    height: small ? 86 : 130,
-                    child: RTCVideoView(
-                      local,
-                      mirror: true,
-                      objectFit:
-                      RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+      final status = waiting
+          ? (widget.video ? 'Incoming video call' : 'Incoming voice call')
+          : connected
+          ? time
+          : '$label…';
+      final audioReady = media != null && !finished;
+      final videoReady = audioReady && widget.video && ready;
+      return LoopCallLayout(
+        name: n.isEmpty ? name : n,
+        status: status,
+        photo: p?['photoURL']?.toString().trim() ?? '',
+        incoming: waiting,
+        video: widget.video,
+        camera: camera,
+        speaker: speaker,
+        muted: muted,
+        onEnd: () => leave(null, true, waiting ? 'decline' : null),
+        onMessage: () => leave(null, true, 'message'),
+        onRemind: () => leave(null, true, 'remind'),
+        onAccept: () {
+          if (waiting && !finished) connect();
+        },
+        onMute: audioReady ? _mute : null,
+        onSpeaker: audioReady ? _speaker : null,
+        onCamera: videoReady ? _camera : null,
+        onFlip: videoReady && camera ? _flip : null,
+        remoteView: connected && videoReady
+            ? RTCVideoView(
+          remote,
+          objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+        )
+            : null,
+        selfView: videoReady && camera
+            ? RTCVideoView(
+          local,
+          mirror: frontCamera,
+          objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+        )
+            : null,
       );
     },
   );
