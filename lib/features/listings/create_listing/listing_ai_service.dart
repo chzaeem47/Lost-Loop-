@@ -49,7 +49,7 @@ class ListingAiService {
           source.height,
         );
 
-        final scale = math.min(1.0, 896 / longest);
+        final scale = math.min(1.0, 640 / longest);
 
         final codec = await source.instantiateCodec(
           targetWidth: math.max(
