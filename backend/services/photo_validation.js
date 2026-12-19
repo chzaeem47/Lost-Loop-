@@ -1,6 +1,6 @@
 import sharp from "sharp";
 
-export const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
+export const MAX_PHOTO_BYTES = 1_900_000;
 
 function formatFromSignature(buffer) {
     if (buffer.length >= 8 &&

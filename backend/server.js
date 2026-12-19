@@ -6,12 +6,10 @@ import multer from "multer";
 import listingAiRoutes from "./routes/listingAi.routes.js";
 
 const app = express();
-
+app.disable("x-powered-by");
 app.use(helmet());
 
-app.use(express.json());
-
-// Health check
+// The AI route only accepts multipart uploads. Do not parse arbitrary JSON.
 app.get("/", (req, res) => {
     res.status(200).json({
         success: true,
@@ -19,27 +17,34 @@ app.get("/", (req, res) => {
     });
 });
 
-// AI listing routes
 app.use("/api/ai", listingAiRoutes);
 
-// Error handling middleware
+app.use((req, res) => {
+    res.status(404).json({
+        success: false,
+        message: "Route not found"
+    });
+});
+
 app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
 
     if (error instanceof multer.MulterError) {
-        return res.status(400).json({
+        return res.status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({
             success: false,
-            message: error.message
+            message: "Invalid or oversized photo upload"
         });
     }
 
     if (error.message === "Invalid image format") {
         return res.status(400).json({
             success: false,
-            message: error.message
+            message: "Invalid image format"
         });
     }
 
-    console.error("Server error:", error.message);
+    // Never log request bodies, tokens, image bytes or provider replies.
+    console.error("Backend request failed");
 
     return res.status(500).json({
         success: false,
@@ -47,8 +52,5 @@ app.use((error, req, res, next) => {
     });
 });
 
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, "127.0.0.1", () => {
-    console.log(`LostLoop server running on port ${PORT}`);
-});
+// Vercel discovers this Express application.
+export default app;
