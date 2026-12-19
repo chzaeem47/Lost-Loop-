@@ -8,7 +8,7 @@ import 'package:flutter/foundation.dart'
 ///
 /// Example:
 /// ```dart
-/// import 'firebase_options.dart';
+/// import 'package:semes_project/services/firebase_options.dart';
 /// // ...
 /// await Firebase.initializeApp(
 ///   options: DefaultFirebaseOptions.currentPlatform,
@@ -84,3 +84,4 @@ class DefaultFirebaseOptions {
     storageBucket: 'lost-loop-87f10.firebasestorage.app',
   );
 }
+

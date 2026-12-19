@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:semes_project/Auth_Functions/AuthWrapper.dart';
-import 'package:semes_project/screens/ForgotPassword.dart';
-import 'package:semes_project/screens/Profile.dart';
-import 'package:semes_project/screens/Signin.dart';
-import 'package:semes_project/screens/Signup.dart';
+import 'package:semes_project/features/auth/auth_wrapper.dart';
+import 'package:semes_project/features/auth/signup/signup_screen.dart';
+import 'package:semes_project/features/auth/signin/signin_screen.dart';
+import 'package:semes_project/features/auth/forgot_password/forgot_password_screen.dart';
 
 class AppRouter {
   AppRouter._();
@@ -19,6 +18,7 @@ class AppRouter {
     signinRoute: (context) => Signin(),
     signupRoute: (context) => Signup(),
     forgotRoute: (context) => Forgot(),
-    profileRoute: (context) => const Profile(),
+    profileRoute: (context) => const AuthWrapper(initialIndex: 4),
   };
 }
+
