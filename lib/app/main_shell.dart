@@ -1,3 +1,6 @@
+import '../features/messaging/chat_activity.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../features/messaging/call_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../shared/widgets/custom_app_bar.dart';
@@ -17,6 +20,7 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
+  late final ChatActivity _activity;
   late int _index;
   final Map<int, Widget> _pages = {};
   int _searchVersion = 0;
@@ -24,6 +28,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    _activity.dispose();
     _activeTab.dispose();
     super.dispose();
   }
@@ -31,6 +36,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    _activity = ChatActivity(FirebaseAuth.instance.currentUser!.uid);
     _index = widget.initialIndex.clamp(0, 4).toInt();
     _activeTab.value = _index;
     _pages[_index] = _buildPage(_index);
@@ -43,7 +49,11 @@ class _MainShellState extends State<MainShell> {
       case 1:
         return SearchScreen(embedded: true, activeTab: _activeTab);
       case 2:
-        return ChatInbox(embedded: true, onOpenProfile: () => _selectTab(4));
+        return ChatInbox(
+          activity: _activity,
+          embedded: true,
+          onOpenProfile: () => _selectTab(4),
+        );
       case 3:
         return const MyListings(embedded: true);
       case 4:
@@ -80,36 +90,48 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final bool extendBehindNavigation = _index == 0 || _index == 1 || _index == 2;
-    return PopScope(
-      canPop: _index == 0,
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _index != 0) _selectTab(0);
-      },
-      child: Scaffold(
-        backgroundColor: AppbarWidget.background,
-        // Home, Search and Messages continue beneath the floating navigation bar.
-        extendBody: extendBehindNavigation,
-        body: IndexedStack(
-          index: _index,
-          children: List.generate(5, (index) => TickerMode(
-            enabled: index == _index,
-            child: _pages[index] ?? const SizedBox.shrink(),
-          )),
-        ),
-        bottomNavigationBar: AnnotatedRegion<SystemUiOverlayStyle>(
-          value: const SystemUiOverlayStyle(
-            systemNavigationBarColor: AppbarWidget.background,
-            systemNavigationBarDividerColor: Colors.transparent,
-            systemNavigationBarIconBrightness: Brightness.dark,
-            systemNavigationBarContrastEnforced: false,
+    final bool extendBehindNavigation =
+        _index == 0 || _index == 1 || _index == 2;
+    return ChatSession(
+      child: PopScope(
+        canPop: _index == 0,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop && _index != 0) _selectTab(0);
+        },
+        child: Scaffold(
+          backgroundColor: AppbarWidget.background,
+          // Home, Search and Messages continue beneath the floating navigation bar.
+          extendBody: extendBehindNavigation,
+          body: IndexedStack(
+            index: _index,
+            children: List.generate(
+              5,
+                  (index) => TickerMode(
+                enabled: index == _index,
+                child: _pages[index] ?? const SizedBox.shrink(),
+              ),
+            ),
           ),
-          child: ColoredBox(
-            // Reveal the scrollable body behind the bar on Home, Search and Messages.
-            color: extendBehindNavigation ? Colors.transparent : AppbarWidget.background,
-            child: CustomBottomNavigation(
-              selectedIndex: _index,
-              onTabSelected: _selectTab,
+          bottomNavigationBar: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: const SystemUiOverlayStyle(
+              systemNavigationBarColor: AppbarWidget.background,
+              systemNavigationBarDividerColor: Colors.transparent,
+              systemNavigationBarIconBrightness: Brightness.dark,
+              systemNavigationBarContrastEnforced: false,
+            ),
+            child: ColoredBox(
+              // Reveal the scrollable body behind the bar on Home, Search and Messages.
+              color: extendBehindNavigation
+                  ? Colors.transparent
+                  : AppbarWidget.background,
+              child: ListenableBuilder(
+                listenable: _activity,
+                builder: (context, _) => CustomBottomNavigation(
+                  unreadChats: _activity.total,
+                  selectedIndex: _index,
+                  onTabSelected: _selectTab,
+                ),
+              ),
             ),
           ),
         ),
@@ -117,5 +139,3 @@ class _MainShellState extends State<MainShell> {
     );
   }
 }
-
-

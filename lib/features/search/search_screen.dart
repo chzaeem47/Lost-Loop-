@@ -543,11 +543,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     padding: EdgeInsets.all(20), child: CustomLoader(size: 100),
                   ))
                 else ...[
-                    SliverToBoxAdapter(child: Padding(
-                      padding: const EdgeInsets.fromLTRB(_horizontalPadding, 2, _horizontalPadding, 12),
-                      child: Text('${results.length} matching ${results.length == 1 ? 'item' : 'items'}',
-                          style: _font(16, weight: FontWeight.w700)),
-                    )),
+                    SliverToBoxAdapter(child: SizedBox()),
                     if (results.isEmpty)
                       SliverToBoxAdapter(child: Padding(
                         padding: const EdgeInsets.all(28),

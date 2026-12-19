@@ -30,6 +30,9 @@ dependencies:
   url_launcher: ^6.3.3
   geocoding: ^5.1.0
   lottie: ^3.7.0
+  record: 6.1.2
+  audioplayers: 6.8.1
+  flutter_webrtc: 1.8.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
