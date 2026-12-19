@@ -1,4 +1,5 @@
 import 'chat_activity.dart';
+import 'chat_controls.dart';
 
 import 'dart:async';
 
@@ -122,7 +123,8 @@ class _ChatInboxState extends State<ChatInbox> {
   bool _loading = true;
   bool _failed = false;
   bool _localError = false;
-  bool _archiveBusy = false;
+  final _openRow = ValueNotifier<String?>(null);
+  final _changing = <String>{};
   String _query = '';
   _InboxFilter _filter = _InboxFilter.all;
 
@@ -262,6 +264,7 @@ class _ChatInboxState extends State<ChatInbox> {
     _activity?.removeListener(_preferencesChanged);
     if (widget.activity == null) _activity?.dispose();
     _preferences?.removeListener(_preferencesChanged);
+    _openRow.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -336,6 +339,8 @@ class _ChatInboxState extends State<ChatInbox> {
   List<String> _visibleChats() {
     final query = _query.trim().toLowerCase();
     final ids = _conversations.keys.where((id) {
+      if (_activity?.visible(id, _latest[id]?.data()['createdAt']) != true)
+        return false;
       final archived = _preferences?.isArchived(id) ?? false;
       if (_filter == _InboxFilter.archived ? !archived : archived) return false;
       if (_filter == _InboxFilter.unread && !_unread(id)) return false;
@@ -359,14 +364,16 @@ class _ChatInboxState extends State<ChatInbox> {
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(date.year, date.month, date.day);
     if (day == today)
-      return MaterialLocalizations.of(context)
-          .formatTimeOfDay(TimeOfDay.fromDateTime(date));
+      return MaterialLocalizations.of(
+        context,
+      ).formatTimeOfDay(TimeOfDay.fromDateTime(date));
     if (day == DateTime(today.year, today.month, today.day - 1))
       return 'Yesterday';
     return MaterialLocalizations.of(context).formatShortDate(date);
   }
 
   Future<void> _openChat(String id) async {
+    _openRow.value = null;
     FocusScope.of(context).unfocus();
     final data = _conversations[id]!;
     await Navigator.of(context).push(
@@ -382,42 +389,47 @@ class _ChatInboxState extends State<ChatInbox> {
   }
 
   Future<void> _archive(String id) async {
-    if (_archiveBusy || _preferences == null) return;
-    final archived = _preferences!.isArchived(id);
-    final action = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: _background,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: ListTile(
-          leading: Icon(
-            archived ? Icons.unarchive_outlined : Icons.archive_outlined,
-            color: _blue,
-          ),
-          title: Text(
-            archived ? 'Unarchive conversation' : 'Archive conversation',
-            style: _font(15),
-          ),
-          onTap: () => Navigator.pop(sheetContext, true),
-        ),
-      ),
-    );
-    if (!mounted || action != true || _archiveBusy) return;
-    _archiveBusy = true;
+    final prefs = _preferences;
+    if (prefs == null || !_changing.add(id)) return;
     try {
-      await _preferences!.setArchived(id, !archived);
+      await prefs.setArchived(id, !prefs.isArchived(id));
     } catch (_) {
       if (mounted) _notice('Unable to update archive. Try again.');
     } finally {
-      _archiveBusy = false;
+      _changing.remove(id);
     }
   }
 
-  void _notice(String message) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+  Future<void> _deleteChat(String id) async {
+    if (!_changing.add(id)) return;
+    try {
+      final ok = await confirmChatAction(
+        context,
+        title: 'Delete chat for me?',
+        detail:
+        'This clears your messages and call history with ${_name(_peer(id))} for this listing. The other person keeps their copy. New messages will bring the chat back.',
+        action: 'Delete for me',
+      );
+      if (!ok || !mounted || !_conversations.containsKey(id)) return;
+      await _service!.clearForMe(id);
+      if (_preferences?.isArchived(id) == true) {
+        try {
+          await _preferences!.setArchived(id, false);
+        } catch (_) {
+          if (mounted)
+            _notice('Chat cleared. Unable to reset its local archive setting.');
+        }
+      }
+    } catch (_) {
+      if (mounted) _notice('Unable to delete this chat. Please retry.');
+    } finally {
+      _changing.remove(id);
+    }
+  }
+
+  void _notice(String message) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(message)));
 
   // Concept C: separate light surfaces, with no large blue header.
   Widget _titleBar(int count) {
@@ -563,6 +575,13 @@ class _ChatInboxState extends State<ChatInbox> {
           'Archived',
           Icons.archive_outlined,
         ),
+        if (_service != null) ...[
+          const SizedBox(width: 6),
+          SizedBox.square(
+            dimension: _filterHeight,
+            child: ChatSettingsButton(service: _service!),
+          ),
+        ],
       ],
     ),
   );
@@ -577,6 +596,12 @@ class _ChatInboxState extends State<ChatInbox> {
             );
     final radius = BorderRadius.circular(_filterHeight / 2);
     return Expanded(
+      flex: switch (filter) {
+        _InboxFilter.all => 74,
+        _InboxFilter.unread => 102,
+        _InboxFilter.calls => 86,
+        _InboxFilter.archived => 113,
+      },
       child: Semantics(
         selected: selected,
         button: true,
@@ -612,18 +637,19 @@ class _ChatInboxState extends State<ChatInbox> {
             color: Colors.transparent,
             child: InkWell(
               borderRadius: radius,
-              onTap: () => setState(() => _filter = filter),
+              onTap: () {
+                _openRow.value = null;
+                setState(() => _filter = filter);
+              },
               child: Center(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (MediaQuery.sizeOf(context).width >= 420 ||
-                            filter == _InboxFilter.all ||
-                            filter == _InboxFilter.calls) ...[
+                        if (MediaQuery.sizeOf(context).width >= 440) ...[
                           Icon(icon, size: 15, color: color),
                           const SizedBox(width: 4),
                         ],
@@ -689,21 +715,35 @@ class _ChatInboxState extends State<ChatInbox> {
         _previewErrors.contains(id)
         ? ChatMessageStatus.none
         : _receipt(last, profile);
-    return CustomChatCard(
+    return SwipeChatRow(
       key: ValueKey(id),
-      name: _name(profile),
-      photoUrl: _photo(profile),
-      message: preview,
-      time: time,
-      unread: unread,
-      messages: counts.messages,
-      missed: counts.missed,
-      callRow: call && counts.missed == 0,
-      redCall:
-      call && !mine && counts.missed == 0 && data?['outcome'] == 'missed',
-      status: status,
-      onTap: () => _openChat(id),
-      onLongPress: () => _archive(id),
+      id: id,
+      openRow: _openRow,
+      archived: _preferences?.isArchived(id) ?? false,
+      onArchive: () => _archive(id),
+      onDelete: () => _deleteChat(id),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final compact = box.maxWidth < 228;
+          return CustomChatCard(
+            name: _name(profile),
+            photoUrl: _photo(profile),
+            message: preview,
+            time: compact ? '' : time,
+            unread: unread,
+            messages: compact ? 0 : counts.messages,
+            missed: counts.missed,
+            callRow: call && counts.missed == 0,
+            redCall:
+            call &&
+                !mine &&
+                counts.missed == 0 &&
+                data?['outcome'] == 'missed',
+            status: compact ? ChatMessageStatus.none : status,
+            onTap: () => _openChat(id),
+          );
+        },
+      ),
     );
   }
 
@@ -787,111 +827,132 @@ class _ChatInboxState extends State<ChatInbox> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          CustomScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            physics: const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics(),
-            ),
-            slivers: [
-              SliverToBoxAdapter(child: _header(rowCount)),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(23, 15, 23, 17),
-                  child: _filterBar(),
-                ),
+          NotificationListener<ScrollStartNotification>(
+            onNotification: (n) {
+              if (n.metrics.axis == Axis.vertical && _openRow.value != null)
+                _openRow.value = null;
+              return false;
+            },
+            child: CustomScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
               ),
-              if (_localError)
+              slivers: [
+                SliverToBoxAdapter(child: _header(rowCount)),
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: _horizontalPadding,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Local inbox preferences unavailable.',
-                            style: _font(12, color: _muted),
+                    padding: const EdgeInsets.fromLTRB(23, 15, 23, 17),
+                    child: _filterBar(),
+                  ),
+                ),
+                if (_localError)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: _horizontalPadding,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Local inbox preferences unavailable.',
+                              style: _font(12, color: _muted),
+                            ),
                           ),
-                        ),
+                          TextButton(
+                            onPressed: _loadPreferences,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (_service == null)
+                  SliverToBoxAdapter(
+                    child: _emptyState('Sign in to view your conversations.'),
+                  )
+                else if (_failed)
+                  SliverToBoxAdapter(
+                    child: Column(
+                      children: [
+                        _emptyState('Unable to load conversations.'),
                         TextButton(
-                          onPressed: _loadPreferences,
+                          onPressed: () {
+                            setState(() {
+                              _failed = false;
+                              _loading = true;
+                            });
+                            _listenInbox();
+                          },
                           child: const Text('Retry'),
                         ),
                       ],
                     ),
-                  ),
-                ),
-              if (_service == null)
-                SliverToBoxAdapter(
-                  child: _emptyState('Sign in to view your conversations.'),
-                )
-              else if (_failed)
-                SliverToBoxAdapter(
-                  child: Column(
-                    children: [
-                      _emptyState('Unable to load conversations.'),
-                      TextButton(
-                        onPressed: () {
-                          setState(() {
-                            _failed = false;
-                            _loading = true;
-                          });
-                          _listenInbox();
-                        },
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ),
-                )
-              else if (_loading)
-                  const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.all(25),
-                      child: CustomLoader(size: 80),
-                    ),
                   )
-                else if (rowCount == 0)
+                else if (_activity?.clearsFailed == true)
                     SliverToBoxAdapter(
-                      child: _emptyState(
-                        _query.isNotEmpty
-                            ? 'No matching conversations.'
-                            : calls
-                            ? 'No calls yet.'
-                            : _filter == _InboxFilter.archived
-                            ? 'No archived conversations.'
-                            : _filter == _InboxFilter.unread
-                            ? 'No unread conversations.'
-                            : 'Contact a listing owner to start a conversation.',
-                      ),
-                    )
-                  else
-                    SliverPadding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: _chatCardMargin,
-                      ),
-                      // Each conversation has its own frosted card and a small gap.
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                              (context, index) => Padding(
-                            key: ValueKey(calls ? rows[index].id : ids[index]),
-                            padding: EdgeInsets.only(
-                              bottom: index == rowCount - 1 ? 0 : _chatCardGap,
-                            ),
-                            child: calls
-                                ? _callCard(rows[index])
-                                : _conversationTile(ids[index]),
+                      child: Center(
+                        child: TextButton(
+                          onPressed: () {
+                            _activity!.loadClears();
+                            setState(() {});
+                          },
+                          child: const Text(
+                            'Unable to load chat settings. Retry',
                           ),
-                          childCount: rowCount,
                         ),
                       ),
-                    ),
-              SliverToBoxAdapter(
-                child: SizedBox(
-                  height: keyboard ? 24 : clearance + _aiSize + 30,
+                    )
+                  else if (_loading || _activity?.clearsReady != true)
+                      const SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.all(25),
+                          child: CustomLoader(size: 80),
+                        ),
+                      )
+                    else if (rowCount == 0)
+                        SliverToBoxAdapter(
+                          child: _emptyState(
+                            _query.isNotEmpty
+                                ? 'No matching conversations.'
+                                : calls
+                                ? 'No calls yet.'
+                                : _filter == _InboxFilter.archived
+                                ? 'No archived conversations.'
+                                : _filter == _InboxFilter.unread
+                                ? 'No unread conversations.'
+                                : 'Contact a listing owner to start a conversation.',
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: _chatCardMargin,
+                          ),
+                          // Each conversation has its own frosted card and a small gap.
+                          sliver: SliverList(
+                            delegate: SliverChildBuilderDelegate(
+                                  (context, index) => Padding(
+                                key: ValueKey(calls ? rows[index].id : ids[index]),
+                                padding: EdgeInsets.only(
+                                  bottom: index == rowCount - 1 ? 0 : _chatCardGap,
+                                ),
+                                child: calls
+                                    ? _callCard(rows[index])
+                                    : _conversationTile(ids[index]),
+                              ),
+                              childCount: rowCount,
+                            ),
+                          ),
+                        ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: keyboard ? 24 : clearance + _aiSize + 30,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           if (!keyboard)
             Positioned(right: 23, bottom: clearance + 14, child: _aiButton()),
@@ -947,6 +1008,87 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
   Object? error;
 
   bool _initializing = false;
+  StreamSubscription<ChatAccess>? _accessSub;
+  StreamSubscription<Timestamp?>? _clearSub;
+  ChatAccess? _access;
+  Timestamp? _after;
+  bool _accessFailed = false;
+  String? get _other => widget.otherUserId ?? widget.listing?.ownerId;
+
+  void _watchAccess() {
+    final peer = _other;
+    if (peer == null) return;
+    _accessSub?.cancel();
+    _accessSub = widget.service
+        .watchAccess(peer)
+        .listen(
+          (a) {
+        if (!mounted) return;
+        setState(() {
+          _access = a;
+          _accessFailed = false;
+        });
+      },
+      onError: (Object e) {
+        if (mounted)
+          setState(() {
+            _access = null;
+            _accessFailed = true;
+          });
+      },
+    );
+  }
+
+  void _block(String name) {
+    if (id == null || _other == null || _access == null) return;
+    FocusScope.of(context).unfocus();
+    changeBlock(
+      context,
+      widget.service,
+      chat: id!,
+      peer: _other!,
+      name: name,
+      block: !_access!.mine,
+    );
+  }
+
+  Widget _restricted(String name) {
+    if (_accessFailed)
+      return TextButton(
+        onPressed: _watchAccess,
+        child: const Text('Cannot verify chat access. Retry'),
+      );
+    if (_access == null)
+      return const Padding(
+        padding: EdgeInsets.all(15),
+        child: LinearProgressIndicator(),
+      );
+    final mine = _access!.mine;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 12, 14),
+      color: Colors.white,
+      child: Row(
+        children: [
+          const Icon(Icons.block_rounded, color: Color(0xffda2449), size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              mine
+                  ? 'You blocked this user.'
+                  : 'Messaging and calls are unavailable.',
+              style: _font(14),
+            ),
+          ),
+          if (mine)
+            TextButton(
+              onPressed: () => _block(name),
+              child: const Text('Unblock'),
+            ),
+        ],
+      ),
+    );
+  }
+
   int limit = 50;
   int _scheduledRead = 0;
   Stream<QuerySnapshot<Map<String, dynamic>>>? stream;
@@ -960,6 +1102,7 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _messageScroll.addListener(_onMessageScroll);
+    _watchAccess();
 
     initialize();
   }
@@ -973,11 +1116,26 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
       if (!mounted) return;
       final other = widget.otherUserId ?? widget.listing?.ownerId;
       if (other != null) _profileStream = widget.service.profile(value, other);
-      setState(() {
-        id = value;
-        stream = widget.service.messages(value, limit);
-        error = null;
-      });
+      await _clearSub?.cancel();
+      if (!mounted) return;
+      _clearSub = widget.service
+          .clearedThrough(value)
+          .listen(
+            (cut) {
+          if (!mounted) return;
+          setState(() {
+            id = value;
+            _after = cut;
+            _visibleMessages = [];
+            limit = 50;
+            stream = widget.service.messages(value, limit, after: cut);
+            error = null;
+          });
+        },
+        onError: (Object e) {
+          if (mounted) setState(() => error = e);
+        },
+      );
     } catch (e) {
       if (mounted) setState(() => error = e);
     } finally {
@@ -995,7 +1153,8 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
   void _markVisibleRead(
       List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
       ) {
-    if (id == null ||
+    if (_access?.allowed != true ||
+        id == null ||
         docs.isEmpty ||
         !_atNewest ||
         ModalRoute.of(context)?.isCurrent != true ||
@@ -1037,6 +1196,8 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _accessSub?.cancel();
+    _clearSub?.cancel();
     _messageScroll.dispose();
     controller.dispose();
     super.dispose();
@@ -1095,66 +1256,114 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
             ],
           ),
           actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: Material(
-                color: Colors.white,
-                shape: const StadiumBorder(),
-                elevation: 2,
-                shadowColor: const Color(0x50143DF4),
-                child: PopupMenuButton<bool>(
-                  enabled: id != null && other != null,
-                  tooltip: 'Call options',
-                  position: PopupMenuPosition.under,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(19),
-                  ),
+            if (_access?.allowed == true)
+              Padding(
+                padding: const EdgeInsets.only(right: 2),
+                child: Material(
                   color: Colors.white,
-                  onSelected: (video) {
-                    FocusScope.of(context).unfocus();
-                    startLoopCall(context, id!, other!, name, video);
-                  },
-                  itemBuilder: (_) => [
-                    for (final video in [false, true])
-                      PopupMenuItem(
-                        value: video,
-                        child: Row(
-                          children: [
-                            Icon(
-                              video
-                                  ? Icons.videocam_outlined
-                                  : Icons.call_outlined,
-                              color: _blue,
-                            ),
-                            const SizedBox(width: 12),
-                            Text(
-                              video ? 'Video call' : 'Voice call',
-                              style: _font(15),
-                            ),
-                          ],
+                  shape: const StadiumBorder(),
+                  elevation: 2,
+                  shadowColor: const Color(0x50143DF4),
+                  child: PopupMenuButton<bool>(
+                    enabled: id != null && other != null,
+                    tooltip: 'Call options',
+                    position: PopupMenuPosition.under,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(19),
+                    ),
+                    color: Colors.white,
+                    onSelected: (video) {
+                      FocusScope.of(context).unfocus();
+                      startLoopCall(context, id!, other!, name, video);
+                    },
+                    itemBuilder: (_) => [
+                      for (final video in [false, true])
+                        PopupMenuItem(
+                          value: video,
+                          child: Row(
+                            children: [
+                              Icon(
+                                video
+                                    ? Icons.videocam_outlined
+                                    : Icons.call_outlined,
+                                color: _blue,
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                video ? 'Video call' : 'Voice call',
+                                style: _font(15),
+                              ),
+                            ],
+                          ),
                         ),
+                    ],
+                    child: const Padding(
+                      padding: EdgeInsets.fromLTRB(14, 12, 9, 12),
+                      child: Row(
+                        children: [
+                          Icon(Icons.call_outlined, color: _blue, size: 24),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 19,
+                            color: _blue,
+                          ),
+                        ],
                       ),
-                  ],
-                  child: const Padding(
-                    padding: EdgeInsets.fromLTRB(14, 12, 9, 12),
-                    child: Row(
-                      children: [
-                        Icon(Icons.call_outlined, color: _blue, size: 24),
-                        Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 19,
-                          color: _blue,
-                        ),
-                      ],
                     ),
                   ),
                 ),
               ),
-            ),
+            if (id != null && other != null && _access != null)
+              PopupMenuButton<String>(
+                tooltip: 'Chat options',
+                icon: const Icon(Icons.more_vert_rounded, color: _navy),
+                position: PopupMenuPosition.under,
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                onSelected: (_) => _block(name),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'block',
+                    child: Row(
+                      children: [
+                        Icon(
+                          _access!.mine
+                              ? Icons.lock_open_rounded
+                              : Icons.block_rounded,
+                          color: _access!.mine
+                              ? _blue
+                              : const Color(0xffda2449),
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          _access!.mine ? 'Unblock user' : 'Block user',
+                          style: _font(15),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
         body: SafeArea(
-          child: error != null
+          child: error != null && _access?.allowed == false && id == null
+              ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                _access!.mine
+                    ? 'Unblock this account in Messages → Settings → Blocked users first.'
+                    : 'Messaging and calls are unavailable.',
+                textAlign: TextAlign.center,
+                style: _font(15),
+              ),
+            ),
+          )
+              : error != null
               ? Center(
             child: TextButton(
               onPressed: () {
@@ -1170,6 +1379,7 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
             children: [
               Expanded(
                 child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  key: ValueKey(_after),
                   stream: stream,
                   builder: (context, snapshot) {
                     if (snapshot.hasError)
@@ -1179,6 +1389,7 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
                                 () => stream = widget.service.messages(
                               id!,
                               limit,
+                              after: _after,
                             ),
                           ),
                           child: const Text(
@@ -1197,7 +1408,8 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
                           style: _font(15, color: _muted),
                         ),
                       );
-                    if (receivedId != docs.first.id &&
+                    if (_access?.allowed == true &&
+                        receivedId != docs.first.id &&
                         docs.first.data()['createdAt'] is Timestamp) {
                       receivedId = docs.first.id;
                       _received(widget.service, id!, docs.first);
@@ -1219,6 +1431,7 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
                               stream = widget.service.messages(
                                 id!,
                                 limit,
+                                after: _after,
                               );
                             }),
                             child: const Text('Load older messages'),
@@ -1254,8 +1467,9 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
                                     DateTime.now(),
                                   )
                                       ? 'Today'
-                                      : MaterialLocalizations.of(context)
-                                      .formatMediumDate(date),
+                                      : MaterialLocalizations.of(
+                                    context,
+                                  ).formatMediumDate(date),
                                   style: _font(12, color: _muted),
                                 ),
                               ),
@@ -1274,14 +1488,18 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
                   },
                 ),
               ),
-              ChatComposer(
-                service: widget.service,
-                chat: id!,
-                controller: controller,
-                onSent: () {
-                  if (_messageScroll.hasClients) _messageScroll.jumpTo(0);
-                },
-              ),
+              if (_access?.allowed != true)
+                _restricted(name)
+              else
+                ChatComposer(
+                  service: widget.service,
+                  chat: id!,
+                  controller: controller,
+                  onSent: () {
+                    if (_messageScroll.hasClients)
+                      _messageScroll.jumpTo(0);
+                  },
+                ),
             ],
           ),
         ),

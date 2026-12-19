@@ -33,9 +33,44 @@ class ChatActivity extends ChangeNotifier {
   final _rooms = <String, _RoomActivity>{};
   late final StreamSubscription<QuerySnapshot<ChatData>> _inbox;
   bool _closed = false, localFailed = false;
+  final _through = <String, int>{};
+  StreamSubscription<QuerySnapshot<ChatData>>? _cleared;
+  bool clearsReady = false, clearsFailed = false;
+  int clearedAt(String id) => _through[id] ?? 0;
+  bool visible(String id, Object? latest) {
+    final cut = clearedAt(id);
+    return clearsReady &&
+        (cut == 0 || ChatInboxPreferences.timestampMicros(latest) > cut);
+  }
+
+  void loadClears() {
+    _cleared?.cancel();
+    clearsFailed = false;
+    _cleared = service.clearedChats().listen(
+          (snap) {
+        if (_closed) return;
+        for (final d in snap.docs) {
+          if (d.metadata.hasPendingWrites) continue;
+          final t = ChatInboxPreferences.timestampMicros(d.data()['through']);
+          if (t > clearedAt(d.id)) _through[d.id] = t;
+        }
+        clearsReady = true;
+        clearsFailed = false;
+        _refresh();
+      },
+      onError: (Object e) {
+        if (_closed) return;
+        clearsFailed = true;
+        _error(e);
+        _refresh();
+      },
+    );
+  }
+
   ChatActivity(String uid)
       : service = ChatService(uid),
         prefs = ChatInboxPreferences.forUser(uid) {
+    loadClears();
     prefs.addListener(_refresh);
     prefs.load().catchError((Object e) {
       localFailed = true;
@@ -67,11 +102,15 @@ class ChatActivity extends ChangeNotifier {
       .where((r) => r.counts.unread && !prefs.isArchived(r.id))
       .length;
   ChatCounts counts(String id) => _rooms[id]?.counts ?? const ChatCounts();
-  List<ChatDoc> history(String id) => _rooms[id]?.history ?? const [];
+  List<ChatDoc> history(String id) => (_rooms[id]?.history ?? const <ChatDoc>[])
+      .where((d) => visible(id, d.data()['createdAt']))
+      .toList();
+
   @override
   void dispose() {
     _closed = true;
     prefs.removeListener(_refresh);
+    _cleared?.cancel();
     _inbox.cancel();
     for (final r in _rooms.values) {
       r.close();
@@ -119,12 +158,16 @@ class _RoomActivity {
   void watchUnread() {
     if (_closed ||
         !_loaded ||
+        !activity.clearsReady ||
         (!activity.prefs.loaded && !activity.localFailed))
       return;
-    final local = activity.prefs.readThrough(id);
+    final read = activity.prefs.readThrough(id);
+    final clear = activity.clearedAt(id);
+    final local = read > clear ? read : clear;
     final after = local > _remote ? local : _remote;
     if (after == _watch) return;
     _watch = after;
+    counts = const ChatCounts();
     events?.cancel();
     events = messages
         .where(

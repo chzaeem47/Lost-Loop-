@@ -9,6 +9,7 @@ import '../features/home/home_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/listings/my_listings/my_listings_screen.dart';
+import '../features/listings/create_listing/create_listing_screen.dart';
 import '../shared/widgets/custom_bottom_navigation.dart';
 
 class MainShell extends StatefulWidget {
@@ -60,6 +61,27 @@ class _MainShellState extends State<MainShell> {
         return Profile(onOpenMyListings: () => _selectTab(3));
       default:
         throw ArgumentError.value(index);
+    }
+  }
+
+  bool _creating = false;
+
+  Future<void> _openCreateListing() async {
+    if (_creating) return;
+    _creating = true;
+    FocusManager.instance.primaryFocus?.unfocus();
+    try {
+      final published = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(builder: (_) => const CreateListing()),
+      );
+      if (!mounted || published != true) return;
+      // My Listings stays accessible from Profile and after a successful post.
+      _selectTab(3);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Listing published.')));
+    } finally {
+      _creating = false;
     }
   }
 
@@ -130,6 +152,7 @@ class _MainShellState extends State<MainShell> {
                   unreadChats: _activity.total,
                   selectedIndex: _index,
                   onTabSelected: _selectTab,
+                  onAddPressed: _openCreateListing,
                 ),
               ),
             ),
