@@ -78,17 +78,11 @@ class _CreateListingState extends State<CreateListing> {
   _Fields get _fields =>
       (title: _title.text, category: _category, description: _description.text);
 
-  // Match the existing campus rule as well as the app's GPS range test.
-  bool get _verified {
-    final lat = _lat, lng = _lng;
-    if (lat == null ||
-        lng == null ||
-        !LocationService().isWithinCampusRange(latitude: lat, longitude: lng))
-      return false;
-    final y = (lat - LocationService.campusLatitude) * 111400;
-    final x = (lng - LocationService.campusLongitude) * 96000;
-    return y * y + x * x <= 995 * 995;
-  }
+  bool get _hasCoordinates =>
+      LocationService.validCoordinates(latitude: _lat, longitude: _lng);
+
+  bool get _validCoordinates =>
+      LocationService.validOptionalCoordinates(latitude: _lat, longitude: _lng);
 
   @override
   void initState() {
@@ -101,8 +95,10 @@ class _CreateListingState extends State<CreateListing> {
     _date = l.incidentDate;
     _kind = l.type;
     _category = listingCategories.contains(l.category) ? l.category : null;
-    _lat = l.latitude;
-    _lng = l.longitude;
+    if (LocationService.validCoordinates(latitude: l.latitude, longitude: l.longitude)) {
+      _lat = l.latitude;
+      _lng = l.longitude;
+    }
     _urls.addAll(l.imageUrls);
     _publicIds.addAll(l.imagePublicIds);
   }
@@ -339,27 +335,31 @@ class _CreateListingState extends State<CreateListing> {
   Future<void> _locate() async {
     if (_busy) return;
     _hideKeyboard();
+    final confirmed = await _confirm(
+      'Set current location?',
+      'This will replace the place name and attach your current GPS coordinates, which are visible to signed-in users. Only use this if you are at the incident location now.',
+      'Set location',
+    );
+    if (!mounted || !confirmed || _busy) return;
+
     setState(() {
       _locating = true;
       _gpsError = null;
     });
     try {
-      final position = await _actions.captureCurrentLocation();
+      final result = await _actions.resolveCurrentLocation();
       if (!mounted) return;
       setState(() {
-        _lat = position.latitude;
-        _lng = position.longitude;
+        _place.text = result.place;
+        _lat = result.position.latitude;
+        _lng = result.position.longitude;
         _dirty = true;
-        if (!_verified)
-          _gpsError = 'Move a little closer to campus and try again.';
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _lat = null;
-        _lng = null;
         _gpsError = e is PlatformException
-            ? 'Unable to verify GPS. Check your location settings.'
+            ? 'Could not set your current location. Enter the incident place manually.'
             : e.toString().replaceFirst('Exception: ', '');
       });
     } finally {
@@ -421,7 +421,7 @@ class _CreateListingState extends State<CreateListing> {
     _hideKeyboard();
     setState(() => _showErrors = true);
     final valid = _form.currentState!.validate();
-    if (!valid || !_validDate || !_verified) {
+    if (!valid || !_validDate || !_validCoordinates) {
       final needsDetails =
           _title.text.trim().isEmpty ||
               _description.text.trim().isEmpty ||
@@ -461,10 +461,10 @@ class _CreateListingState extends State<CreateListing> {
   Future<void> _save() async {
     if (_busy ||
         !_sameUser ||
-        !_verified ||
+        !_validCoordinates ||
         !_validDate ||
         !_form.currentState!.validate()) {
-      _notice('Check your account, date and campus location.');
+      _notice('Check your account, date and incident location.');
       return;
     }
     setState(() {
@@ -482,8 +482,8 @@ class _CreateListingState extends State<CreateListing> {
         title: _title.text.trim(),
         description: _description.text.trim(),
         location: _place.text.trim(),
-        latitude: _lat!,
-        longitude: _lng!,
+        latitude: _lat,
+        longitude: _lng,
         category: _category!,
         type: _kind,
         incidentDate: _date!,
@@ -509,7 +509,7 @@ class _CreateListingState extends State<CreateListing> {
       setState(() => _publishing = false);
       _notice(
         e is FirebaseException && e.code == 'permission-denied'
-            ? 'Publishing was denied. Check your account and campus location.'
+            ? 'Publishing was denied. Check your account and listing details.'
             : 'Unable to save. Check the connection and photos, then retry. Your draft is still here.',
       );
     }
@@ -623,11 +623,18 @@ class _CreateListingState extends State<CreateListing> {
                     Text(_description.text.trim(), style: _type(15)),
                     const SizedBox(height: 16),
                     _summaryLine(Icons.place_outlined, _place.text.trim()),
+                    const SizedBox(height: 4),
+                    Text(
+                      _hasCoordinates
+                          ? 'Incident GPS attached — visible to signed-in users.'
+                          : 'Place name only — no GPS coordinates shared.',
+                      style: _type(12, color: _muted),
+                    ),
                     const SizedBox(height: 7),
                     _summaryLine(Icons.calendar_month_outlined, _day(context)),
                     const SizedBox(height: 14),
                     Text(
-                      'Check your photos and details for mistakes or private information before sharing on campus.',
+                      'Check your photos and details for mistakes or private information before sharing.',
                       style: _type(13, color: _muted),
                     ),
                   ],
@@ -689,7 +696,7 @@ class _CreateListingState extends State<CreateListing> {
               for (final text in [
                 'Choose Lost or Found. Photos are optional. Use two angles of the same item for a clearer draft.',
                 'When you tap Generate details, LostLoop sends copies of new photos to Groq for analysis. Crop out faces, contact details, IDs and codes first. Review the draft for mistakes.',
-                'Enter the place and date yourself. GPS confirms you are on the COMSATS Sahiwal campus. The listing stores the captured coordinates.',
+                'Enter where and when the item was lost or found. You can report from home or anywhere. GPS is optional.',
                 'Review your listing, then confirm to publish. Nothing is posted automatically.',
               ])
                 Padding(
@@ -809,14 +816,26 @@ class _CreateListingState extends State<CreateListing> {
       textInputAction: lines == 1
           ? TextInputAction.done
           : TextInputAction.newline,
-      onChanged: _changed,
+      readOnly: controller == _place && _locating,
+      onChanged: (value) {
+        if (controller == _place) {
+          setState(() {
+            _dirty = true;
+            _lat = null;
+            _lng = null;
+            _gpsError = null;
+          });
+        } else {
+          _changed(value);
+        }
+      },
       validator: (raw) {
         final text = raw?.trim() ?? '';
         if (text.isEmpty)
           return controller == _title
               ? 'Enter an item name.'
               : controller == _place
-              ? 'Enter the campus location.'
+              ? 'Enter the incident location.'
               : 'Describe the item.';
         if (text.length > max) return 'Use at most $max characters.';
         return null;
@@ -903,7 +922,80 @@ class _CreateListingState extends State<CreateListing> {
       children: [
         _sectionTitle('Where and when', Icons.location_on_outlined),
         _label(_lost ? 'Lost location' : 'Found location'),
-        _input(_place, 'e.g. Library entrance', 150),
+        _input(_place, 'e.g. COMSATS Sahiwal Library', 150),
+        const SizedBox(height: 9),
+        Material(
+          borderRadius: BorderRadius.circular(16),
+          color: const Color(0xffe3eeff),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: _busy ? null : _locate,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              child: Row(
+                children: [
+                  if (_locating)
+                    const SizedBox.square(
+                      dimension: 21,
+                      child: CircularProgressIndicator(
+                        color: _blue,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  else
+                    Icon(
+                      Icons.my_location_rounded,
+                      color: _blue,
+                      size: 22,
+                    ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      _locating
+                          ? 'Setting location…'
+                          : 'Set current location',
+                      style: _type(
+                        14,
+                        color: _blue,
+                        weight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  if (!_locating)
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      color: _blue,
+                      size: 19,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 7),
+        Text(
+          _gpsError ??
+              (_hasCoordinates
+                  ? 'GPS attached. You can remove it or edit the place name to report from elsewhere.'
+                  : 'Optional. If reporting from elsewhere, type the incident location instead.'),
+          style: _type(
+            12,
+            color: _gpsError != null
+                ? _red
+                : _muted,
+          ),
+        ),
+        if (_hasCoordinates)
+          TextButton.icon(
+            onPressed: _busy ? null : () => setState(() {
+              _lat = null;
+              _lng = null;
+              _gpsError = null;
+              _dirty = true;
+            }),
+            icon: const Icon(Icons.link_off_rounded),
+            label: const Text('Remove GPS'),
+          ),
         const SizedBox(height: 14),
         _label(_lost ? 'Date lost' : 'Date found'),
         Material(
@@ -950,74 +1042,6 @@ class _CreateListingState extends State<CreateListing> {
             'Choose today or an earlier date.',
             style: _type(12, color: _red),
           ),
-        const SizedBox(height: 16),
-        Material(
-          borderRadius: BorderRadius.circular(16),
-          color: _verified ? const Color(0xffe0f7ed) : const Color(0xffe3eeff),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: _busy ? null : _locate,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              child: Row(
-                children: [
-                  if (_locating)
-                    const SizedBox.square(
-                      dimension: 21,
-                      child: CircularProgressIndicator(
-                        color: _blue,
-                        strokeWidth: 2,
-                      ),
-                    )
-                  else
-                    Icon(
-                      _verified
-                          ? Icons.verified_rounded
-                          : Icons.my_location_rounded,
-                      color: _verified ? _green : _blue,
-                      size: 22,
-                    ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      _locating
-                          ? 'Verifying location…'
-                          : _verified
-                          ? 'Campus location verified'
-                          : 'Verify campus location',
-                      style: _type(
-                        14,
-                        color: _verified ? _green : _blue,
-                        weight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  if (!_locating)
-                    Icon(
-                      _verified
-                          ? Icons.refresh_rounded
-                          : Icons.arrow_forward_rounded,
-                      color: _verified ? _green : _blue,
-                      size: 19,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 7),
-        Text(
-          _gpsError ??
-              (_verified
-                  ? 'The verified coordinates will be saved with this listing.'
-                  : 'Use GPS within 1 km of COMSATS Sahiwal. Your coordinates are saved with this listing.'),
-          style: _type(
-            12,
-            color: _gpsError != null || (_showErrors && !_verified)
-                ? _red
-                : _muted,
-          ),
-        ),
       ],
     ),
   );
@@ -1297,3 +1321,4 @@ class _Primary extends StatelessWidget {
     ),
   );
 }
+

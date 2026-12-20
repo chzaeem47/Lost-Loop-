@@ -5,13 +5,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:semes_project/features/listings/listing_model.dart';
 
 class ListingService {
-  final LocationService _locationService = LocationService();
-
   void _validateListingLocation(ListingModel listing) {
     final lat = listing.latitude;
     final lng = listing.longitude;
-    if (lat == null || lng == null || !_locationService.isWithinCampusRange(latitude: lat, longitude: lng)) {
-      throw Exception('Please capture a valid campus location.');
+    if (!LocationService.validOptionalCoordinates(latitude: lat, longitude: lng)) {
+      throw Exception('Invalid incident coordinates.');
     }
   }
 
@@ -449,3 +447,4 @@ class ListingService {
 
 
 }
+

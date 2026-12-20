@@ -1,4 +1,5 @@
 import 'package:geolocator/geolocator.dart';
+import 'package:geocoding/geocoding.dart' as geo;
 import 'package:semes_project/core/services/location_service.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -14,26 +15,53 @@ class CreateListingActions {
 
   Future<Position> captureCurrentLocation() async {
     final position = await _locationService.getCurrentLocation();
-    if (!_locationService.isWithinCampusRange(latitude: position.latitude, longitude: position.longitude)) {
-      throw Exception('You are outside the 1 km COMSATS campus radius.');
-    }
-    final distance = _locationService.distanceFromCampus(latitude: position.latitude, longitude: position.longitude);
-    if (!position.accuracy.isFinite || position.accuracy < 0 || distance + position.accuracy > LocationService.campusRadius) {
-      throw Exception('Location accuracy is insufficient. Please move to an open area and try again.');
+    if (!LocationService.validCoordinates(
+        latitude: position.latitude, longitude: position.longitude)) {
+      throw Exception('Could not obtain valid GPS coordinates.');
     }
     return position;
   }
 
+  // Prefer locality names rather than a house number or street address.
+  // If reverse geocoding fails, the user can still type the incident place.
+  Future<({Position position, String place})> resolveCurrentLocation() async {
+    final position = await captureCurrentLocation();
+    final places = await geo.Geocoding().placemarkFromCoordinates(
+      position.latitude,
+      position.longitude,
+    ).timeout(const Duration(seconds: 10));
+    for (final entry in places) {
+      final names = <String>[];
+      final seen = <String>{};
+      for (final part in [entry.subLocality, entry.locality]) {
+        final name = part?.trim() ?? '';
+        if (name.isNotEmpty && seen.add(name.toLowerCase())) names.add(name);
+      }
+      if (names.isEmpty) {
+        final district = entry.subAdministrativeArea?.trim() ?? '';
+        if (district.isNotEmpty) names.add(district);
+      }
+      if (names.isNotEmpty) {
+        final name = names.join(', ');
+        return (
+          position: position,
+          place: name.length <= 150 ? name : name.substring(0, 150),
+        );
+      }
+    }
+    throw Exception('Location name unavailable. Enter the place manually.');
+  }
+
   Future<void> publish({required String ownerId, required ListingModel? original,
     required String title, required String description, required String location,
-    required double latitude, required double longitude,
+    required double? latitude, required double? longitude,
     required String category, required String type, required DateTime incidentDate,
     required List<File> images, required List<String> retainedUrls,
     required List<String> retainedIds, required bool Function() isActive,
     required void Function(String) onMessage, required void Function(int, int) onProgress}) async {
     final service = ListingService();
-    if (!_locationService.isWithinCampusRange(latitude: latitude, longitude: longitude)) {
-      throw Exception('Location must be within 1 km of COMSATS.');
+    if (!LocationService.validOptionalCoordinates(latitude: latitude, longitude: longitude)) {
+      throw Exception('Invalid incident coordinates.');
     }
     if (FirebaseAuth.instance.currentUser?.uid != ownerId ||
         (original != null && original.ownerId != ownerId)) {
@@ -103,4 +131,5 @@ class CreateListingActions {
   Future<List<XFile>> pickGallery() => _picker.pickMultiImage(imageQuality: 85, maxWidth: 1600, maxHeight: 1600);
   Future<XFile?> takePhoto() => _picker.pickImage(source: ImageSource.camera, imageQuality: 85, maxWidth: 1600, maxHeight: 1600);
 }
+
 

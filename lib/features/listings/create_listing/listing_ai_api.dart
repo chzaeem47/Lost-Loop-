@@ -51,7 +51,7 @@ class ListingAiApi {
   static DraftIssue _failure(int status, Object? message) {
     switch (status) {
       case 401:
-        // Both Phase 4 middlewares use 401. Match only the known messages.
+      // Both Phase 4 middlewares use 401. Match only the known messages.
         if (message == 'App Check token required' ||
             message == 'Invalid App Check token') {
           return appCheckIssue;
@@ -110,7 +110,7 @@ class ListingAiApi {
     // Multer expects repeated "images" parts. Let http set the boundary.
     for (var i = 0; i < images.length; i++) {
       final bytes = images[i];
-      if (bytes.isEmpty || bytes.lengthInBytes >= 3 * 1024 * 1024) {
+      if (bytes.isEmpty || bytes.lengthInBytes > 1900000) {
         throw const DraftIssue('Try a smaller photo or crop it more closely.');
       }
       request.files.add(
