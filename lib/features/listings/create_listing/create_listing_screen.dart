@@ -884,7 +884,6 @@ class _CreateListingState extends State<CreateListing> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionTitle('Item details', Icons.inventory_2_outlined),
         _label('Item name'),
         _input(_title, 'e.g. Navy blue backpack', 100),
         const SizedBox(height: 13),
@@ -920,7 +919,6 @@ class _CreateListingState extends State<CreateListing> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionTitle('Where and when', Icons.location_on_outlined),
         _label(_lost ? 'Lost location' : 'Found location'),
         _input(_place, 'e.g. COMSATS Sahiwal Library', 150),
         const SizedBox(height: 9),

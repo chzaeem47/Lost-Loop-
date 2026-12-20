@@ -1,15 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:record/record.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:audio_waveforms/audio_waveforms.dart' as waveforms;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
-
 import 'chat_audio.dart';
 import 'chat_service.dart';
 import 'custom_chat_card.dart';
@@ -835,19 +834,20 @@ class MessageBubble extends StatelessWidget {
         Text(
           time,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 10.5,
+            height: 1.12,
             color: mine || photo ? Colors.white70 : Colors.blueGrey,
           ),
         ),
         if (mine && !call) ...[
-          const SizedBox(width: 4),
+          const SizedBox(width: 3),
           Icon(
             switch (status) {
               ChatMessageStatus.pending => Icons.schedule,
               ChatMessageStatus.sent => Icons.done,
               _ => Icons.done_all,
             },
-            size: 16,
+            size: 14,
             color: status == ChatMessageStatus.seen
                 ? const Color(0xff73faff)
                 : Colors.white70,
@@ -856,7 +856,7 @@ class MessageBubble extends StatelessWidget {
         ],
       ],
     );
-    const big = Radius.circular(19), small = Radius.circular(4);
+    const big = Radius.circular(17), small = Radius.circular(4);
     final shape = BorderRadius.only(
       topLeft: big,
       topRight: big,
@@ -877,7 +877,7 @@ class MessageBubble extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       padding: photo
           ? EdgeInsets.zero
-          : const EdgeInsets.fromLTRB(13, 10, 12, 7),
+          : const EdgeInsets.fromLTRB(11, 5, 10, 4),
       decoration: BoxDecoration(
         color: mine ? null : Colors.white,
         gradient: mine
@@ -941,7 +941,7 @@ class MessageBubble extends StatelessWidget {
                       : mine
                       ? Colors.white
                       : _blue,
-                  size: 20,
+                  size: 18,
                 ),
                 const SizedBox(width: 7),
                 Flexible(
@@ -950,6 +950,8 @@ class MessageBubble extends StatelessWidget {
                         ? 'Unanswered call'
                         : d['text'] as String,
                     style: TextStyle(
+                      fontSize: 14,
+                      height: 1.2,
                       fontWeight: FontWeight.w600,
                       color: missed ? _red : color,
                     ),
@@ -961,13 +963,13 @@ class MessageBubble extends StatelessWidget {
             _MessageText(d['text'] as String, color)
           else
             media,
-          const SizedBox(height: 3),
+          const SizedBox(height: 1),
           footer,
         ],
       ),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         mainAxisAlignment: mine
             ? MainAxisAlignment.end
@@ -1092,7 +1094,7 @@ class _MessageTextState extends State<_MessageText> {
       children: [
         SelectableText(
           value,
-          style: TextStyle(color: widget.color, fontSize: 16, height: 1.35),
+          style: TextStyle(color: widget.color, fontSize: 15, height: 1.23),
         ),
         if (long)
           InkWell(
@@ -1198,7 +1200,7 @@ class _AttachmentState extends State<_Attachment> {
       return InkWell(
         onTap: widget.mine || opened || fetching ? null : () => _open(voice),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7),
+          padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1248,7 +1250,7 @@ class _AttachmentState extends State<_Attachment> {
         if (!snap.hasData)
           return const SizedBox(
             width: 160,
-            height: 62,
+            height: 38,
             child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
           );
         final bytes = snap.data!;
@@ -1313,6 +1315,12 @@ class _AudioClipState extends State<_AudioClip> {
   final player = AudioPlayer();
   bool playing = false;
   int elapsed = 0;
+  int? actualDurationMs;
+  List<double> _samples = const [];
+  bool _extracting = true;
+  // Extract one visible note at a time, avoiding dozens of native decoders.
+  static Future<void> _extractionQueue = Future<void>.value();
+
   @override
   void initState() {
     super.initState();
@@ -1322,9 +1330,63 @@ class _AudioClipState extends State<_AudioClip> {
     player.onPositionChanged.listen((d) {
       if (mounted) setState(() => elapsed = d.inMilliseconds);
     });
-    player.onPlayerComplete.listen((_) {
-      if (mounted) setState(() => elapsed = 0);
+    player.onDurationChanged.listen((d) {
+      if (mounted && d.inMilliseconds > 0) {
+        setState(() => actualDurationMs = d.inMilliseconds);
+      }
     });
+    player.onPlayerComplete.listen((_) {
+      if (mounted) setState(() { elapsed = 0; playing = false; });
+    });
+    _extractionQueue = _extractionQueue.then((_) => _loadWaveform());
+  }
+
+  Future<void> _loadWaveform() async {
+    if (!mounted) return;
+    Directory? scratch;
+    waveforms.WaveformExtractionController? extractor;
+    List<double> samples = const [];
+    try {
+      // The native waveform extractor reads paths. Use an isolated temporary
+      // file only for ordinary (not listen-once) voice messages.
+      if (!Platform.isAndroid && !Platform.isIOS) return;
+      final cache = await getTemporaryDirectory();
+      if (!mounted) return;
+      scratch = await cache.createTemp('loop_wave_');
+      final note = File('${scratch.path}/note.m4a');
+      await note.writeAsBytes(widget.bytes, flush: true);
+      if (!mounted) return;
+      extractor = waveforms.WaveformExtractionController();
+      final data = await extractor.extractWaveformData(
+        path: note.path,
+        noOfSamples: 64,
+      ).timeout(const Duration(seconds: 15));
+
+      // Scale the measured envelope, not random decorative bars. Keep silence
+      // at zero and preserve the relative magnitude of the measured peaks.
+      final finite = data.map((v) => v.isFinite ? v.abs() : 0.0).toList();
+      final peak = finite.fold<double>(0, (a, b) => math.max(a, b));
+      if (finite.isNotEmpty) {
+        samples = peak == 0
+            ? List<double>.filled(finite.length, 0)
+            : finite.map((v) => (v / peak).clamp(0.0, 1.0).toDouble()).toList();
+      }
+    } catch (_) {
+      // Preserve playback if the waveform decoder cannot handle a file.
+      try {
+        await extractor?.stopWaveformExtraction()
+            .timeout(const Duration(seconds: 3));
+      } catch (_) {}
+    } finally {
+      if (scratch != null) {
+        try {
+          await scratch.delete(recursive: true);
+        } catch (_) {}
+      }
+      if (mounted) {
+        setState(() { _samples = samples; _extracting = false; });
+      }
+    }
   }
 
   @override
@@ -1350,44 +1412,109 @@ class _AudioClipState extends State<_AudioClip> {
         await player.play(BytesSource(widget.bytes, mimeType: 'audio/mp4'));
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Unable to play recording.')),
         );
+      }
     }
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 215,
-    child: Row(
-      children: [
-        IconButton(
-          tooltip: playing ? 'Pause' : 'Play',
-          onPressed: toggle,
-          icon: Icon(
-            playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
-            color: widget.ink,
-            size: 32,
+  Widget build(BuildContext context) {
+    final total = actualDurationMs ?? math.max(1, widget.seconds * 1000);
+    final progress = (elapsed / total).clamp(0.0, 1.0).toDouble();
+    return SizedBox(
+      width: 215,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 38,
+            height: 37,
+            child: IconButton(
+              constraints: const BoxConstraints.tightFor(width: 38, height: 37),
+              padding: EdgeInsets.zero,
+              tooltip: playing ? 'Pause' : 'Play',
+              onPressed: toggle,
+              icon: Icon(
+                playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
+                color: widget.ink,
+                size: 30,
+              ),
+            ),
           ),
-        ),
-        Expanded(
-          child: LinearProgressIndicator(
-            value: (elapsed / (1000 * widget.seconds))
-                .clamp(0.0, 1.0)
-                .toDouble(),
-            color: widget.ink,
-            backgroundColor: widget.ink.withValues(alpha: .25),
+          const SizedBox(width: 3),
+          Expanded(
+            child: Semantics(
+              label: _samples.isEmpty
+                  ? (_extracting ? 'Loading audio waveform' : 'Playback progress')
+                  : 'Voice message amplitude waveform',
+              value: '${(progress * 100).round()} percent played',
+              child: SizedBox(
+                height: 26,
+                child: _samples.isEmpty
+                    ? Center(child: LinearProgressIndicator(
+                        minHeight: 2,
+                        value: progress,
+                        color: widget.ink,
+                        backgroundColor: widget.ink.withValues(alpha: .32),
+                      ))
+                    : CustomPaint(
+                        painter: _PlaybackWaveform(_samples, progress, widget.ink),
+                      ),
+              ),
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          _duration(playing ? elapsed ~/ 1000 : widget.seconds),
-          style: TextStyle(color: widget.ink),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(width: 7),
+          Text(
+            _duration(playing || elapsed > 0 ? elapsed ~/ 1000 : widget.seconds),
+            style: TextStyle(color: widget.ink, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Paint the extracted amplitude envelope with played/unplayed segments.
+class _PlaybackWaveform extends CustomPainter {
+  final List<double> samples;
+  final double progress;
+  final Color ink;
+  const _PlaybackWaveform(this.samples, this.progress, this.ink);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (samples.isEmpty || size.width <= 0 || size.height <= 0) return;
+    final bars = math.max(1, math.min(samples.length, (size.width / 3.8).floor()));
+    final step = size.width / bars;
+    final paint = Paint()
+      ..strokeWidth = math.min(2.4, step * .66)
+      ..strokeCap = StrokeCap.round;
+
+    for (int i = 0; i < bars; i++) {
+      final start = (i * samples.length / bars).floor();
+      final end = math.min(samples.length, ((i + 1) * samples.length / bars).ceil());
+      double amplitude = 0;
+      for (int j = start; j < end; j++) {
+        amplitude = math.max(amplitude, samples[j]);
+      }
+      final half = 1.0 + amplitude * (size.height * .44 - 1.0);
+      final x = (i + .5) * step;
+      paint.color = (i + .5) / bars <= progress
+          ? ink
+          : ink.withValues(alpha: .58);
+      canvas.drawLine(
+        Offset(x, size.height / 2 - half),
+        Offset(x, size.height / 2 + half),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PlaybackWaveform old) =>
+      old.samples != samples || old.progress != progress || old.ink != ink;
 }
 
 class _SingleViewer extends StatefulWidget {
@@ -1496,4 +1623,3 @@ class _SingleViewerState extends State<_SingleViewer>
     ),
   );
 }
-

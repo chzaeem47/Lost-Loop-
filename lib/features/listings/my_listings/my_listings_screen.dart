@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:semes_project/shared/widgets/custom_app_bar.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:semes_project/features/listings/listing_model.dart';
 import 'package:semes_project/features/listings/create_listing/create_listing_screen.dart';
@@ -16,8 +17,17 @@ class MyListings extends StatefulWidget {
 
 class _MyListingsState extends State<MyListings> {
 
-  static const Color primaryColor = Color(0xFF07076C);
+  static const Color primaryColor = Color(0xFF10143D);
   static const Color secondaryColor = Color(0xFF143DF4);
+
+  static const Color background = Color(0xFFE4EEFD);
+  static const Color muted = Color(0xFF52617D);
+  static const Color resolvedColor = Color(0xFF15966B);
+  static const LinearGradient activeGradient = LinearGradient(
+    begin: Alignment.topLeft, end: Alignment.bottomRight,
+    colors: [Color(0xFF2D99FF), Color(0xFF125AF4), Color(0xFF00B4E8)],
+    stops: [0, .52, 1],
+  );
 
   final MyListingsActions listingService = MyListingsActions();
 
@@ -231,9 +241,9 @@ class _MyListingsState extends State<MyListings> {
       return const Padding(
         padding: EdgeInsets.all(12),
         child: SizedBox(
-          width: 20,
-          height: 20,
-          child: CustomLoader(size:100)
+            width: 20,
+            height: 20,
+            child: CustomLoader(size:20)
         ),
       );
     }
@@ -280,7 +290,7 @@ class _MyListingsState extends State<MyListings> {
 
               SizedBox(width: 12),
 
-              Text('Edit Listing'),
+              Expanded(child: Text('Edit Listing')),
             ],
           ),
         ),
@@ -292,7 +302,7 @@ class _MyListingsState extends State<MyListings> {
               children: [
                 Icon(Icons.check_circle_outline, color: Colors.green),
                 SizedBox(width: 12),
-                Text('Mark as Resolved', style: TextStyle(color: Colors.green)),
+                Expanded(child: Text('Mark as Resolved', style: TextStyle(color: Colors.green))),
               ],
             ),
           ),
@@ -303,7 +313,7 @@ class _MyListingsState extends State<MyListings> {
               children: [
                 Icon(Icons.refresh, color: secondaryColor),
                 SizedBox(width: 12),
-                Text('Reopen Listing', style: TextStyle(color: secondaryColor)),
+                Expanded(child: Text('Reopen Listing', style: TextStyle(color: secondaryColor))),
               ],
             ),
           ),
@@ -321,12 +331,10 @@ class _MyListingsState extends State<MyListings> {
 
               SizedBox(width: 12),
 
-              Text(
+              Expanded(child: Text(
                 'Delete Listing',
-                style: TextStyle(
-                  color: Colors.red,
-                ),
-              ),
+                style: TextStyle(color: Colors.red),
+              )),
             ],
           ),
         ),
@@ -335,685 +343,549 @@ class _MyListingsState extends State<MyListings> {
   }
 
 
-  // DATE FORMATTING
+  TextStyle textStyle(double size, {
+    Color color = primaryColor,
+    FontWeight weight = FontWeight.w600,
+    bool italic = false,
+  }) => GoogleFonts.ibmPlexSans(
+    fontSize: size,
+    color: color,
+    fontWeight: weight,
+    fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+    height: 1.24,
+  );
+
+  BoxDecoration glass({double radius = 23, bool raised = true}) =>
+      BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF2F8FF), background, Color(0xFFD8E7FB)],
+          stops: [0, .48, 1],
+        ),
+        border: Border.all(color: const Color(0xF7FFFFFF), width: 1.5),
+        boxShadow: raised ? const [
+          BoxShadow(color: Color(0x6382A9E8), blurRadius: 12,
+              spreadRadius: -2, offset: Offset(3, 6)),
+          BoxShadow(color: Color(0xC0FFFFFF), blurRadius: 6,
+              spreadRadius: -1, offset: Offset(-3, -3)),
+        ] : null,
+      );
+
   String formatDate(DateTime date) {
-    return '${date.day.toString().padLeft(2, '0')}/'
-        '${date.month.toString().padLeft(2, '0')}/'
-        '${date.year}';
-  }
-
-  // STATISTICS CARD
-  Widget buildStatCard(
-      String label,
-      int count,
-      Color color,
-      ) {
-
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          vertical: 18,
-          horizontal: 6,
-        ),
-
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(15),
-
-          border: Border.all(
-            color: color.withValues(alpha: 0.15),
-          ),
-        ),
-
-        child: Column(
-          children: [
-
-            Text(
-              count.toString(),
-
-              style: GoogleFonts.tinos(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
-            ),
-
-            const SizedBox(height: 5),
-
-            Text(
-              label,
-
-              style: GoogleFonts.tinos(
-                fontSize: 14,
-                color: color,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    final local = date.toLocal();
+    return '${local.day.toString().padLeft(2, '0')}/'
+        '${local.month.toString().padLeft(2, '0')}/${local.year}';
   }
 
   Future<void> editListing(ListingModel listing) async {
     if (!mounted || busyListingIds.contains(listing.id)) return;
-
     await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (context) => CreateListing(
-          existingListing: listing,
-        ),
+        builder: (_) => CreateListing(existingListing: listing),
       ),
     );
   }
 
-  // LISTING STATISTICS
-  Widget buildStatistics(List<ListingModel> listings) {
+  bool _creating = false;
 
-    final total = listings.length;
+  Future<void> createListing() async {
+    if (_creating || !mounted) return;
+    setState(() => _creating = true);
+    try {
+      final published = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => const CreateListing()),
+      );
+      if (!mounted || published != true) return;
+      // Make a freshly published listing visible regardless of the old filter.
+      setState(() => selectedFilter = 'all');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Listing published.')),
+      );
+    } finally {
+      if (mounted) setState(() => _creating = false);
+    }
+  }
 
-    final active = listings.where(
-          (listing) => listing.status == 'active',
-    ).length;
-
-    final resolved = listings.where(
-          (listing) => listing.status == 'resolved',
-    ).length;
-
-    return Row(
+  Widget _totalMetric(int total) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-
-        buildStatCard(
-          'Total',
-          total,
-          primaryColor,
-        ),
-
-        const SizedBox(width: 10),
-
-        buildStatCard(
-          'Active',
-          active,
-          secondaryColor,
-        ),
-
-        const SizedBox(width: 10),
-
-        buildStatCard(
-          'Resolved',
-          resolved,
-          Colors.green,
-        ),
+        const Icon(Icons.layers_outlined, size: 31, color: Color(0xFF0875DF)),
+        const SizedBox(height: 5),
+        Text('$total', textAlign: TextAlign.center,
+            style: textStyle(32, weight: FontWeight.w700)),
+        const SizedBox(height: 3),
+        Text('Total Listings', textAlign: TextAlign.center,
+            softWrap: true, style: textStyle(14)),
       ],
     );
   }
 
-  // FILTER BUTTON
-  Widget buildFilterButton(
-      String label,
-      String value,
-      int count,
-      ) {
-
-    final bool isSelected = selectedFilter == value;
-
-    return Expanded(
-      child: GestureDetector(
-
-        onTap: () {
-          setState(() {
-            selectedFilter = value;
-          });
-        },
-
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-
-          padding: const EdgeInsets.symmetric(
-            vertical: 12,
-          ),
-
-          decoration: BoxDecoration(
-            color: isSelected
-                ? secondaryColor
-                : const Color(0xFFF0F5FF),
-
-            borderRadius: BorderRadius.circular(12),
-          ),
-
-          child: Text(
-            '$label ($count)',
-
-            textAlign: TextAlign.center,
-
-            style: GoogleFonts.tinos(
-              fontSize: 15,
-
-              color: isSelected
-                  ? Colors.white
-                  : primaryColor,
-
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ALL, LOST AND FOUND FILTERS
-  Widget buildFilters(List<ListingModel> listings) {
-
-    final lostCount = listings.where(
-          (listing) => listing.type == 'lost',
-    ).length;
-
-    final foundCount = listings.where(
-          (listing) => listing.type == 'found',
-    ).length;
-
-    return Row(
-      children: [
-
-        buildFilterButton(
-          'All',
-          'all',
-          listings.length,
-        ),
-
-        const SizedBox(width: 8),
-
-        buildFilterButton(
-          'Lost',
-          'lost',
-          lostCount,
-        ),
-
-        const SizedBox(width: 8),
-
-        buildFilterButton(
-          'Found',
-          'found',
-          foundCount,
-        ),
-      ],
-    );
-  }
-
-  // IMAGE PLACEHOLDER
-  Widget buildImagePlaceholder() {
-
-    return Container(
-      color: const Color(0xFFF0F2F8),
-
-      child: const Center(
-        child: Icon(
-          Icons.image_not_supported_outlined,
-          size: 35,
-          color: Colors.grey,
-        ),
-      ),
-    );
-  }
-
-  // LISTING IMAGE
-  Widget buildListingImage(ListingModel listing) {
-
-    return SizedBox(
-      width: 95,
-      height: 110,
-
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-
-        child: listing.imageUrls.isEmpty
-            ? buildImagePlaceholder()
-            : Image.network(
-          listing.imageUrls.first,
-
-          fit: BoxFit.cover,
-
-          errorBuilder: (
-              context,
-              error,
-              stackTrace,
-              ) {
-            return buildImagePlaceholder();
-          },
-        ),
-      ),
-    );
-  }
-
-  // REUSABLE BADGE
-  Widget buildBadge(String label, Color color) {
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 9,
-        vertical: 4,
-      ),
-
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(15),
-      ),
-
-      child: Text(
-        label,
-
-        style: GoogleFonts.tinos(
-          color: color,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-
-  // OPEN LISTING DETAILS
-  void openListingDetails(ListingModel listing) {
-
-    Navigator.push(
-      context,
-
-      MaterialPageRoute(
-        builder: (context) => ListingDetails(
-          listing: listing,
-        ),
-      ),
-    );
-  }
-
-  // PERSONAL LISTING CARD
-  Widget buildListingCard(ListingModel listing) {
-
-    final bool isLost = listing.type == 'lost';
-
-    final bool isResolved =
-        listing.status == 'resolved';
-
-    return GestureDetector(
-
-      onTap: busyListingIds.contains(listing.id)
-          ? null
-          : () => openListingDetails(listing),
-
-      child: Container(
-        padding: const EdgeInsets.all(12),
-
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-
-          border: Border.all(
-            color: const Color(0xFFE8EEF8),
-          ),
-
-          boxShadow: [
-            BoxShadow(
-              color: primaryColor.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
+  Widget _statusMetric({
+    required IconData icon,
+    required Color iconColor,
+    required int count,
+    required String label,
+  }) => Row(
+    mainAxisAlignment: MainAxisAlignment.start,
+    children: [
+      Icon(icon, color: iconColor, size: 23),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text('$count', style: textStyle(23, weight: FontWeight.w700)),
+            Text(label, softWrap: true, style: textStyle(13)),
           ],
         ),
+      ),
+    ],
+  );
 
-        child: Row(
-          children: [
+  Widget buildStatistics(List<ListingModel> listings) {
+    final active = listings.where((item) => item.status == 'active').length;
+    final resolved = listings.where((item) => item.status == 'resolved').length;
 
-            buildListingImage(listing),
+    final side = Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _statusMetric(
+          icon: Icons.electric_bolt_rounded,
+          iconColor: const Color(0xFF0875DF),
+          count: active,
+          label: 'Active',
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 10),
+          child: Divider(height: 1, thickness: 1, color: Color(0xB6AACBEE)),
+        ),
+        _statusMetric(
+          icon: Icons.check_circle_outline_rounded,
+          iconColor: resolvedColor,
+          count: resolved,
+          label: 'Resolved',
+        ),
+      ],
+    );
 
-            const SizedBox(width: 12),
-
-            Expanded(
-              child: Column(
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
-
-                children: [
-
-                  // TYPE AND STATUS
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 5,
-
-                    children: [
-
-                      buildBadge(
-                        isLost ? 'Missing' : 'Found',
-
-                        isLost
-                            ? Colors.red
-                            : secondaryColor,
-                      ),
-
-                      buildBadge(
-                        isResolved
-                            ? 'Resolved'
-                            : 'Active',
-
-                        isResolved
-                            ? Colors.green
-                            : Colors.orange.shade800,
-                      ),
-                    ],
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 17),
+      decoration: glass(radius: 24),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final narrow = constraints.maxWidth < 235 ||
+              MediaQuery.textScalerOf(context).scale(23) > 31;
+          if (narrow) {
+            return Column(
+              children: [
+                _totalMetric(listings.length),
+                const Divider(height: 20, color: Color(0xB6AACBEE)),
+                side,
+              ],
+            );
+          }
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: 10,
+                  child: Center(child: _totalMetric(listings.length)),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: VerticalDivider(
+                    width: 1, thickness: 1, color: Color(0xB6AACBEE),
                   ),
+                ),
+                Expanded(flex: 10, child: side),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 
-                  const SizedBox(height: 8),
-
-                  // TITLE
-                  Text(
-                    listing.title,
-
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-
-                    style: GoogleFonts.tinos(
-                      fontSize: 19,
-                      color: primaryColor,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-
-                  const SizedBox(height: 5),
-
-                  // DESCRIPTION
-                  Text(
-                    listing.description,
-
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey,
-                    ),
-                  ),
-
-                  const SizedBox(height: 7),
-
-                  // LOCATION
-                  Row(
-                    children: [
-
-                      const Icon(
-                        Icons.location_on_outlined,
-                        color: secondaryColor,
-                        size: 15,
-                      ),
-
-                      const SizedBox(width: 4),
-
-                      Expanded(
-                        child: Text(
-                          listing.location,
-
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 5),
-
-                  // INCIDENT DATE
-                  Row(
-                    children: [
-
-                      const Icon(
-                        Icons.calendar_month_outlined,
-                        size: 15,
-                        color: secondaryColor,
-                      ),
-
-                      const SizedBox(width: 4),
-
-                      Text(
-                        formatDate(listing.incidentDate),
-
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+  Widget buildFilterButton(String label, String value, int count) {
+    final selected = selectedFilter == value;
+    final radius = BorderRadius.circular(25);
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 170),
+          decoration: selected
+              ? BoxDecoration(
+            borderRadius: radius,
+            gradient: activeGradient,
+            border: Border.all(color: const Color(0xF0FFFFFF), width: 1.4),
+            boxShadow: const [
+              BoxShadow(color: Color(0x603B87F7), blurRadius: 10,
+                  spreadRadius: -2, offset: Offset(0, 5)),
+            ],
+          )
+              : glass(radius: 25),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: radius,
+              onTap: () {
+                if (selectedFilter != value) {
+                  setState(() => selectedFilter = value);
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
+                child: Text(
+                  '$label ($count)',
+                  textAlign: TextAlign.center,
+                  softWrap: true,
+                  style: textStyle(13,
+                      color: selected ? Colors.white : primaryColor,
+                      weight: FontWeight.w700),
+                ),
               ),
             ),
-
-            buildManagementMenu(listing),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  // EMPTY STATE
-  Widget buildEmptyState(bool hasListings) {
+  Widget buildFilters(List<ListingModel> listings) => Row(
+    crossAxisAlignment: CrossAxisAlignment.center,
+    children: [
+      buildFilterButton('All', 'all', listings.length),
+      const SizedBox(width: 7),
+      buildFilterButton('Lost', 'lost',
+          listings.where((item) => item.type == 'lost').length),
+      const SizedBox(width: 7),
+      buildFilterButton('Found', 'found',
+          listings.where((item) => item.type == 'found').length),
+    ],
+  );
 
-    final String message = !hasListings
-        ? 'You have not published any listings yet.'
+  Widget buildImagePlaceholder() => const ColoredBox(
+    color: Color(0xFFD6E6FA),
+    child: Center(child: Icon(Icons.image_not_supported_outlined,
+        color: muted, size: 30)),
+  );
+
+  Widget buildListingImage(ListingModel listing) {
+    final lost = listing.type == 'lost';
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(15),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (listing.imageUrls.isEmpty)
+            buildImagePlaceholder()
+          else
+            Image.network(
+              listing.imageUrls.first,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) =>
+                  buildImagePlaceholder(),
+            ),
+          Positioned(
+            top: 0, left: 0, right: 0,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: lost ? const Color(0xFFD92F47) : resolvedColor,
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(14),
+                    bottomRight: Radius.circular(14),
+                  ),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                child: Text(lost ? 'Lost' : 'Found',
+                    softWrap: true,
+                    style: textStyle(12, color: Colors.white,
+                        weight: FontWeight.w700, italic: true)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _badge(String label, Color color) => Container(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(13),
+      color: color.withValues(alpha: .09),
+      border: Border.all(color: color.withValues(alpha: .18)),
+    ),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    child: Text(label, softWrap: true,
+        style: textStyle(11, color: color, weight: FontWeight.w700)),
+  );
+
+  void openListingDetails(ListingModel listing) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => ListingDetails(listing: listing)),
+    );
+  }
+
+  Widget _metadata(IconData icon, String value) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(icon, size: 15, color: secondaryColor),
+      const SizedBox(width: 5),
+      Expanded(child: Text(value, softWrap: true,
+          style: textStyle(12, color: muted, weight: FontWeight.w500))),
+    ],
+  );
+
+  Widget buildListingCard(ListingModel listing) {
+    final resolved = listing.status == 'resolved';
+    final busy = busyListingIds.contains(listing.id);
+    final radius = BorderRadius.circular(22);
+
+    final info = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(listing.title.trim().isEmpty ? 'Untitled item' : listing.title,
+            softWrap: true,
+            style: textStyle(17, weight: FontWeight.w700)),
+        const SizedBox(height: 5),
+        if (listing.description.trim().isNotEmpty)
+          Text(listing.description, softWrap: true,
+              style: textStyle(13, color: muted, weight: FontWeight.w400)),
+        const SizedBox(height: 7),
+        _badge(resolved ? 'Resolved' : 'Active',
+            resolved ? resolvedColor : secondaryColor),
+        const SizedBox(height: 7),
+        const Divider(height: 1, color: Color(0xFFBCD0EF)),
+        const SizedBox(height: 7),
+        _metadata(Icons.location_on_outlined, listing.location),
+        const SizedBox(height: 4),
+        _metadata(Icons.calendar_month_outlined, listing.createdAt == null
+            ? 'Incident: ${formatDate(listing.incidentDate)}'
+            : 'Posted: ${formatDate(listing.createdAt!)}'),
+      ],
+    );
+
+    final infoAndMenu = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: info),
+        buildManagementMenu(listing),
+      ],
+    );
+
+    return Container(
+      decoration: glass(radius: 22),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: busy ? null : () => openListingDetails(listing),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 260 ||
+                    MediaQuery.textScalerOf(context).scale(18) > 25) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(height: 135, child: buildListingImage(listing)),
+                      const SizedBox(height: 9),
+                      infoAndMenu,
+                    ],
+                  );
+                }
+                return Stack(
+                  children: [
+                    Positioned(
+                      top: 0, bottom: 0, left: 0,
+                      width: (constraints.maxWidth * .29).clamp(70.0, 120.0).toDouble(),
+                      child: buildListingImage(listing),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.only(
+                        left: (constraints.maxWidth * .29).clamp(70.0, 120.0).toDouble() + 10,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 105),
+                        child: infoAndMenu,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _createButton() {
+    final radius = BorderRadius.circular(25);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        gradient: activeGradient,
+        border: Border.all(color: const Color(0xF0FFFFFF), width: 1.5),
+        boxShadow: const [
+          BoxShadow(color: Color(0x623B87F7), blurRadius: 13,
+              spreadRadius: -2, offset: Offset(0, 6)),
+        ],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: _creating ? null : createListing,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 11),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.add_rounded, size: 23, color: Colors.white),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text('Create listing', softWrap: true,
+                      textAlign: TextAlign.center,
+                      style: textStyle(15, color: Colors.white,
+                          weight: FontWeight.w700)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget buildEmptyState(bool hasListings) {
+    final title = !hasListings ? 'No listings yet'
+        : selectedFilter == 'lost' ? 'No lost listings' : 'No found listings';
+    final message = !hasListings ? 'Start by creating a lost or found listing.'
         : selectedFilter == 'lost'
         ? 'You have no lost item listings.'
         : 'You have no found item listings.';
 
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        vertical: 60,
-        horizontal: 15,
-      ),
-
+      padding: const EdgeInsets.fromLTRB(20, 16, 10, 24),
       child: Center(
         child: Column(
-          children: [
-
-            const Icon(
-              Icons.inventory_2_outlined,
-              size: 75,
-              color: Colors.grey,
-            ),
-
-            const SizedBox(height: 20),
-
-            Text(
-              'No Listings',
-
-              style: GoogleFonts.tinos(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: primaryColor,
-              ),
-            ),
-
-            const SizedBox(height: 10),
-
-            Text(
-              message,
-              textAlign: TextAlign.center,
-
-              style: const TextStyle(
-                color: Colors.grey,
-                fontSize: 14,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ERROR STATE
-  Widget buildErrorState() {
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(25),
-
-        child: Column(
           mainAxisSize: MainAxisSize.min,
-
           children: [
-
-            const Icon(
-              Icons.error_outline,
-              size: 60,
-              color: Colors.red,
+            Image.asset(
+              'assets/images/my_listings_empty.png',
+              width: 200,
+              height: 180,
+              fit: BoxFit.contain,
+              excludeFromSemantics: true,
+              errorBuilder: (context, error, stackTrace) =>
+              const Icon(Icons.inventory_2_outlined, color: secondaryColor, size: 72),
             ),
-
-            const SizedBox(height: 15),
-
-            const Text(
-              'Unable to load your listings.',
-              textAlign: TextAlign.center,
-            ),
-
-            const SizedBox(height: 15),
-
-            ElevatedButton.icon(
-              onPressed: retryLoading,
-
-              icon: const Icon(Icons.refresh),
-
-              label: const Text('Try Again'),
-
-              style: ElevatedButton.styleFrom(
-                backgroundColor: secondaryColor,
-                foregroundColor: Colors.white,
-              ),
-            ),
+            Text(title, textAlign: TextAlign.center, softWrap: true,
+                style: textStyle(24, italic: true, weight: FontWeight.w700)),
+            const SizedBox(height: 0),
+            Text(message, textAlign: TextAlign.center, softWrap: true,
+                style: textStyle(14, color: muted, weight: FontWeight.w400)),
+            const SizedBox(height: 19),
+            _createButton(),
           ],
         ),
       ),
     );
   }
+
+  Widget buildErrorState() => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.error_outline, size: 54, color: Colors.red),
+          const SizedBox(height: 12),
+          Text('Unable to load your listings.', textAlign: TextAlign.center,
+              style: textStyle(16)),
+          const SizedBox(height: 12),
+          ElevatedButton.icon(
+            onPressed: retryLoading,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Try Again'),
+          ),
+        ],
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
-      backgroundColor: Colors.white,
-
-      appBar: AppBar(
-        automaticallyImplyLeading: !widget.embedded,
-        backgroundColor: primaryColor,
-        foregroundColor: Colors.white,
-        centerTitle: true,
-
-        title: Text(
-          'My Listings',
-
-          style: GoogleFonts.tinos(
-            fontSize: 25,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-
+      backgroundColor: background,
+      // Reuse the same actual brand app bar as Home, Search and Profile.
+      // No My Listings heading and no separate back button.
+      appBar: AppbarWidget(screenWidth: MediaQuery.sizeOf(context).width),
       body: SafeArea(
-
+        top: false,
+        bottom: !widget.embedded,
         child: StreamBuilder<List<ListingModel>>(
           stream: listingsStream,
-
           builder: (context, snapshot) {
-
-            // LOADING STATE
-            if (snapshot.connectionState ==
-                ConnectionState.waiting &&
-                !snapshot.hasData) {
-
-              return const Center(
-                child: CustomLoader(size:100)
-              );
-            }
-
-            // ERROR STATE
             if (snapshot.hasError) {
-
-              debugPrint(
-                'MY LISTINGS ERROR: ${snapshot.error}',
-              );
-
+              debugPrint('MY LISTINGS ERROR: ${snapshot.error.runtimeType}');
               return buildErrorState();
             }
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return const Center(child: CustomLoader(size: 100));
+            }
 
-            // ALL PERSONAL LISTINGS
             final listings = snapshot.data ?? [];
-
-            // FILTER PERSONAL LISTINGS
-            final filteredListings =
-            listingService.filter(listings, selectedFilter);
+            final filtered = listingService.filter(listings, selectedFilter);
 
             return CustomScrollView(
-
               slivers: [
-
-                // STATISTICS AND FILTERS
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.all(20),
-
+                    padding: const EdgeInsets.fromLTRB(15, 14, 15, 3),
                     child: Column(
                       children: [
-
                         buildStatistics(listings),
-
-                        const SizedBox(height: 20),
-
+                        const SizedBox(height: 16),
                         buildFilters(listings),
                       ],
                     ),
                   ),
                 ),
-
-                // EMPTY STATE
-                if (filteredListings.isEmpty)
-
-                  SliverToBoxAdapter(
-                    child: buildEmptyState(
-                      listings.isNotEmpty,
-                    ),
-                  )
-
-                // PERSONAL LISTINGS
+                if (filtered.isEmpty)
+                  SliverToBoxAdapter(child: buildEmptyState(listings.isNotEmpty))
                 else
-
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      20, 0, 20, 20,
-                    ),
-
+                    padding: const EdgeInsets.fromLTRB(15, 15, 15, 22),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
-
                             (context, index) {
-
-                          final listing =
-                          filteredListings[index];
-
+                          final listing = filtered[index];
                           return Padding(
                             key: ValueKey(listing.id),
-
-                            padding: const EdgeInsets.only(
-                              bottom: 12,
-                            ),
-
-                            child: buildListingCard(
-                              listing,
-                            ),
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: buildListingCard(listing),
                           );
                         },
-
-                        childCount:
-                        filteredListings.length,
+                        childCount: filtered.length,
                       ),
                     ),
                   ),
@@ -1025,5 +897,3 @@ class _MyListingsState extends State<MyListings> {
     );
   }
 }
-
-

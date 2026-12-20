@@ -130,8 +130,8 @@ class _HomeState extends State<Home> {
 
           return const Center(
             child: Padding(
-              padding: EdgeInsets.all(30),
-              child: CustomLoader(size:100)
+                padding: EdgeInsets.all(30),
+                child: CustomLoader(size:100)
             ),
           );
         }
@@ -193,53 +193,45 @@ class _HomeState extends State<Home> {
           );
         }
 
-        // EMPTY FILTER STATE
-        if (listings.isEmpty && _listingFilter != ListingFilter.all) {
-          return Padding(
-            padding: const EdgeInsets.all(24),
-            child: Center(
-              child: Text(
-                _listingFilter == ListingFilter.lost
-                    ? 'No lost items yet.'
-                    : 'No found items yet.',
-                style: const TextStyle(color: Colors.grey),
-              ),
-            ),
-          );
-        }
-
-        // EMPTY STATE
+        // EMPTY STATE: reuse the same illustration for every listing filter.
         if (listings.isEmpty) {
-
-          return const Padding(
-            padding: EdgeInsets.all(30),
-
+          final emptyTitle = switch (_listingFilter) {
+            ListingFilter.all => 'No Listing Yet',
+            ListingFilter.lost => 'No Lost Items Yet',
+            ListingFilter.found => 'No Found Items Yet',
+          };
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
             child: Center(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-
-                  Icon(
-                    Icons.inventory_2_outlined,
-                    size: 55,
-                    color: Colors.grey,
-                  ),
-
-                  SizedBox(height: 12),
-
-                  Text(
-                    'No listings yet',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                  Image.asset(
+                    'assets/images/no_listings_empty.png',
+                    width: 170,
+                    height: 120,
+                    fit: BoxFit.contain,
+                    excludeFromSemantics: true,
+                    errorBuilder: (_, __, ___) => const SizedBox(
+                      width: 150,
+                      height: 100,
+                      child: Icon(
+                        Icons.inventory_2_outlined,
+                        size: 55,
+                        color: Color(0xFF143DF4),
+                      ),
                     ),
                   ),
-
-                  SizedBox(height: 6),
-
+                  const SizedBox(height: 5),
                   Text(
-                    'Be the first to report a lost or found item.',
+                    emptyTitle,
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey),
+                    style: GoogleFonts.ibmPlexSans(
+                      fontSize: 17,
+                      fontStyle: FontStyle.italic,
+                      color: const Color(0xFF14308A),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),

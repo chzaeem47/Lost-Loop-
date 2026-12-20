@@ -502,6 +502,102 @@ class _SearchScreenState extends State<SearchScreen> {
     )),
   );
 
+  Widget _emptySearchState() => Padding(
+    padding: const EdgeInsets.fromLTRB(22, 25, 22, 16),
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 350),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(
+              'assets/images/search_empty.png',
+              width: 140,
+              height: 140,
+              fit: BoxFit.contain,
+              excludeFromSemantics: true,
+              errorBuilder: (_, __, ___) => const SizedBox(
+                width: 170,
+                height: 170,
+                child: Icon(Icons.search_off_rounded, size: 70, color: blue),
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              'No matching items found',
+              textAlign: TextAlign.center,
+              style: _font(17, color: navy, weight: FontWeight.w700)
+                  .copyWith(fontStyle: FontStyle.italic, height: 1.2),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              'Try a different search or adjust your filters.',
+              textAlign: TextAlign.center,
+              style: _font(13, color: muted).copyWith(height: 1.4),
+            ),
+            const SizedBox(height: 16),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(32),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x4564A9F5),
+                    blurRadius: 12,
+                    offset: Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(32),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Ink(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [
+                        Color(0xFF143DF4),
+                        Color(0xFF007DF8),
+                        Color(0xFF13C6ED),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(32),
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: InkWell(
+                    onTap: clear,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Reset Search',
+                              textAlign: TextAlign.center,
+                              style: _font(13,
+                                  color: Colors.white,
+                                  weight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     // MainShell.extendBody provides clearance for the floating bottom bar.
@@ -545,16 +641,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 else ...[
                     SliverToBoxAdapter(child: SizedBox()),
                     if (results.isEmpty)
-                      SliverToBoxAdapter(child: Padding(
-                        padding: const EdgeInsets.all(28),
-                        child: Column(children: [
-                          const Icon(Icons.search_off_rounded, size: 44, color: muted),
-                          const SizedBox(height: 10),
-                          Text('No matching items found.', textAlign: TextAlign.center,
-                              style: _font(14, color: muted)),
-                          TextButton(onPressed: clear, child: Text('Reset search', style: _font(13, color: blue))),
-                        ]),
-                      ))
+                      SliverToBoxAdapter(child: _emptySearchState())
                     else
                       SliverPadding(
                         padding: const EdgeInsets.symmetric(horizontal: _horizontalPadding),

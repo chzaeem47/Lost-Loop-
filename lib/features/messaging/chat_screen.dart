@@ -12,6 +12,7 @@ import 'package:semes_project/features/messaging/custom_chat_card.dart';
 import '../../shared/widgets/custom_loader.dart';
 import '../../shared/widgets/custom_app_bar.dart';
 import '../listings/listing_model.dart';
+import '../search/search_screen.dart';
 import 'chat_service.dart';
 import 'call_screen.dart';
 import 'chat_media.dart';
@@ -95,12 +96,14 @@ class ChatInbox extends StatefulWidget {
   final bool embedded;
   final VoidCallback? onOpenProfile;
   final VoidCallback? onOpenNotifications;
+  final VoidCallback? onBrowseListings;
   const ChatInbox({
     super.key,
     this.activity,
     this.embedded = false,
     this.onOpenProfile,
     this.onOpenNotifications,
+    this.onBrowseListings,
   });
   @override
   State<ChatInbox> createState() => _ChatInboxState();
@@ -763,6 +766,118 @@ class _ChatInboxState extends State<ChatInbox> {
     ),
   );
 
+  void _browseListings() {
+    FocusScope.of(context).unfocus();
+    final callback = widget.onBrowseListings;
+    if (callback != null) {
+      callback();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const SearchScreen()),
+    );
+  }
+
+  Widget _mailboxEmptyState() => Padding(
+    padding: const EdgeInsets.fromLTRB(22, 6, 22, 18),
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 350),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(
+              'assets/images/messages_mailbox.png',
+              width: 220,
+              height: 200,
+              fit: BoxFit.contain,
+              excludeFromSemantics: true,
+              errorBuilder: (_, __, ___) => const SizedBox(
+                width: 254,
+                height: 200,
+                child: Icon(Icons.markunread_mailbox_outlined,
+                    size: 76, color: _blue),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _conversations.isEmpty
+                  ? 'No messages yet'
+                  : 'No active conversations',
+              textAlign: TextAlign.center,
+              style: _font(20, weight: FontWeight.w700)
+                  .copyWith(fontStyle: FontStyle.italic, height: 1.15),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Connect with someone through a lost or found listing.',
+              textAlign: TextAlign.center,
+              style: _font(12, color: _muted).copyWith(height: 1.4),
+            ),
+            const SizedBox(height: 17),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(32),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x4564A9F5),
+                    blurRadius: 12,
+                    offset: Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(32),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Ink(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [
+                        Color(0xFF143DF4),
+                        Color(0xFF007DF8),
+                        Color(0xFF13C6ED),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(32),
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: InkWell(
+                    onTap: _browseListings,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              'Start a Conversation',
+                              textAlign: TextAlign.center,
+                              style: _font(13,
+                                  color: Colors.white,
+                                  weight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   // Simple AI button: a single gradient surface, no outer ring or orbit.
   Widget _aiButton() => Tooltip(
     message: 'LostLoop AI',
@@ -913,7 +1028,11 @@ class _ChatInboxState extends State<ChatInbox> {
                       )
                     else if (rowCount == 0)
                         SliverToBoxAdapter(
-                          child: _emptyState(
+                          child: _query.trim().isEmpty &&
+                              _filter == _InboxFilter.all &&
+                              !_localError
+                              ? _mailboxEmptyState()
+                              : _emptyState(
                             _query.isNotEmpty
                                 ? 'No matching conversations.'
                                 : calls

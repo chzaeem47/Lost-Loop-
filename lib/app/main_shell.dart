@@ -54,6 +54,7 @@ class _MainShellState extends State<MainShell> {
           activity: _activity,
           embedded: true,
           onOpenProfile: () => _selectTab(4),
+          onBrowseListings: () => _openSearch('', null),
         );
       case 3:
         return const MyListings(embedded: true);

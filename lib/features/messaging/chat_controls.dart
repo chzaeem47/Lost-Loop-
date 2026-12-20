@@ -118,10 +118,7 @@ class ChatSettingsButton extends StatelessWidget {
             children: [
               Icon(Icons.block_rounded, color: _red, size: 20),
               SizedBox(width: 10),
-              Text(
-                'Blocked users',
-                style: TextStyle(color: _ink, fontWeight: FontWeight.w600),
-              ),
+              Text('Blocked users', style: TextStyle(color: _ink, fontWeight: FontWeight.w600)),
             ],
           ),
         ),

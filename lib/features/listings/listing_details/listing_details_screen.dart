@@ -1,619 +1,720 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
+import 'dart:ui' show ImageFilter;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:semes_project/features/listings/listing_service.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:semes_project/features/listings/listing_model.dart';
+import 'package:semes_project/features/listings/listing_service.dart';
 import 'package:semes_project/features/messaging/chat_screen.dart';
 
 import '../../../shared/widgets/custom_loader.dart';
 
 class ListingDetails extends StatefulWidget {
-
   final ListingModel listing;
 
-  const ListingDetails({
-    super.key,
-    required this.listing,
-  });
+  const ListingDetails({super.key, required this.listing});
 
   @override
-  State<ListingDetails> createState() =>
-      _ListingDetailsState();
+  State<ListingDetails> createState() => _ListingDetailsState();
 }
 
 class _ListingDetailsState extends State<ListingDetails> {
+  // Same colors as the existing LostLoop app bar and listing cards.
+  static const _background = Color(0xFFE4EEFD);
+  static const _navy = Color(0xFF10143D);
+  static const _blue = Color(0xFF143DF4);
+  static const _muted = Color(0xFF52617D);
 
-  static const Color primaryColor = Color(0xFF07076C);
-  static const Color secondaryColor = Color(0xFF143DF4);
-
-  int currentImageIndex = 0;
-  List<String> galleryImages = const [];
-  late Stream<ListingModel?> listingStream;
+  int _imageIndex = 0;
+  List<String> _galleryImages = const [];
+  late Stream<ListingModel?> _listingStream;
 
   @override
   void initState() {
     super.initState();
-    listingStream = ListingService().watchListingById(widget.listing.id);
+    _listingStream = ListingService().watchListingById(widget.listing.id);
   }
 
-  void retryLoading() {
+  @override
+  void didUpdateWidget(covariant ListingDetails oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.listing.id != widget.listing.id) {
+      _galleryImages = const [];
+      _imageIndex = 0;
+      _listingStream = ListingService().watchListingById(widget.listing.id);
+    }
+  }
+
+  void _retryLoading() {
     setState(() {
-      listingStream = ListingService().watchListingById(widget.listing.id);
+      _listingStream = ListingService().watchListingById(widget.listing.id);
     });
   }
 
-  Widget buildUnavailable(String message, {bool retry = false}) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.info_outline, size: 60, color: Colors.grey),
-            const SizedBox(height: 16),
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            if (retry)
-              ElevatedButton(onPressed: retryLoading, child: const Text('Try Again')),
-            TextButton(onPressed: () => Navigator.maybePop(context), child: const Text('Go Back')),
-          ],
+  TextStyle _text(double size, {Color color = _navy,
+      FontWeight weight = FontWeight.w600, double height = 1.25}) =>
+      GoogleFonts.ibmPlexSans(
+        color: color,
+        fontSize: size,
+        fontWeight: weight,
+        height: height,
+      );
+
+  BoxDecoration _glass({double radius = 22, bool raised = true}) =>
+      BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF1F7FF), _background, Color(0xFFD7E6FC)],
+          stops: [0, .49, 1],
+        ),
+        border: Border.all(color: const Color(0xFFF7FBFF), width: 1.5),
+        boxShadow: raised ? const [
+          BoxShadow(
+            color: Color(0x6582A9E8),
+            blurRadius: 13,
+            spreadRadius: -2,
+            offset: Offset(3, 7),
+          ),
+          BoxShadow(
+            color: Color(0xB0FFFFFF),
+            blurRadius: 8,
+            spreadRadius: -1,
+            offset: Offset(-3, -3),
+          ),
+        ] : null,
+      );
+
+  void _notice(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message, softWrap: true)),
+    );
+  }
+
+  Widget _unavailable(String message, {bool retry = false}) {
+    return SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.info_outline, size: 54, color: _blue),
+              const SizedBox(height: 14),
+              Text(message, textAlign: TextAlign.center, style: _text(17)),
+              const SizedBox(height: 16),
+              if (retry)
+                ElevatedButton(
+                  onPressed: _retryLoading,
+                  child: const Text('Try Again'),
+                ),
+              TextButton(
+                onPressed: () => Navigator.maybePop(context),
+                child: const Text('Go Back'),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  // IMAGE PLACEHOLDER
-  Widget buildImagePlaceholder() {
+  Widget _imagePlaceholder() => const ColoredBox(
+    color: Color(0xFFDCE9FB),
+    child: Center(
+      child: Icon(Icons.image_not_supported_outlined, size: 62, color: _muted),
+    ),
+  );
 
-    return Container(
-      width: double.infinity,
-      color: const Color(0xFFF0F2F8),
-
-      child: const Center(
-        child: Icon(
-          Icons.image_not_supported_outlined,
-          size: 65,
-          color: Colors.grey,
-        ),
-      ),
-    );
-  }
-
-  // NETWORK IMAGE
-  Widget buildNetworkImage(
-      String imageUrl, {
-        BoxFit fit = BoxFit.cover,
-      }) {
-
+  Widget _networkImage(String url, {BoxFit fit = BoxFit.cover}) {
     return Image.network(
-      imageUrl,
+      url,
       width: double.infinity,
+      height: double.infinity,
       fit: fit,
-
       loadingBuilder: (context, child, progress) {
-
         if (progress == null) return child;
-
-        return const Center(
-          child: CustomLoader(size:100)
+        return const ColoredBox(
+          color: _background,
+          child: Center(child: CustomLoader(size: 80)),
         );
       },
-
-      errorBuilder: (context, error, stackTrace) {
-        return buildImagePlaceholder();
-      },
+      errorBuilder: (context, error, stackTrace) => _imagePlaceholder(),
     );
   }
 
-  // FULLSCREEN IMAGE VIEWER
-  void viewFullImage(String imageUrl) {
-
-    Navigator.push(
-      context,
-
-      MaterialPageRoute(
-        builder: (context) {
-
-          return Scaffold(
+  void _viewFullImage(String url) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
             backgroundColor: Colors.black,
-
-            appBar: AppBar(
-              backgroundColor: Colors.black,
-              foregroundColor: Colors.white,
+            foregroundColor: Colors.white,
+          ),
+          body: Center(
+            child: InteractiveViewer(
+              minScale: 1,
+              maxScale: 5,
+              child: SizedBox.expand(
+                child: _networkImage(url, fit: BoxFit.contain),
+              ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
 
-            body: Center(
-              child: InteractiveViewer(
-                minScale: 1,
-                maxScale: 5,
+  Widget _photoButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(color: Color(0x320D2048), blurRadius: 10,
+              offset: Offset(0, 4)),
+        ],
+      ),
+      child: ClipOval(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 9, sigmaY: 9),
+          child: Material(
+            color: Colors.transparent,
+            child: Ink(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xF7FFFFFF), Color(0xD9DAE8FB)],
+                ),
+                border: Border.all(color: const Color(0xF0FFFFFF), width: 1.4),
+              ),
+              child: IconButton(
+                tooltip: tooltip,
+                onPressed: onPressed,
+                icon: Icon(icon, color: _navy, size: 23),
+                constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                padding: EdgeInsets.zero,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-                child: buildNetworkImage(
-                  imageUrl,
-                  fit: BoxFit.contain,
+  Widget _statusRibbon(ListingModel listing) {
+    final resolved = listing.status == 'resolved';
+    final lost = listing.type == 'lost';
+    final label = resolved ? 'Resolved' : lost ? 'Lost' : 'Found';
+    final colors = resolved
+        ? const [Color(0xFF388B61), Color(0xFF206F4B)]
+        : lost
+            ? const [Color(0xFFFF5C65), Color(0xFFD91B37)]
+            : const [Color(0xFF4AD69B), Color(0xFF09875B)];
+
+    return ClipPath(
+      clipper: const _DetailsRibbonClipper(),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: colors,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(13, 5, 25, 7),
+          child: Text(
+            label,
+            softWrap: true,
+            style: _text(15, color: Colors.white, weight: FontWeight.w700)
+                .copyWith(fontStyle: FontStyle.italic),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _gallery(ListingModel listing, double height, double topInset) {
+    final images = listing.imageUrls;
+    if (!listEquals(_galleryImages, images)) {
+      _galleryImages = List<String>.of(images);
+      _imageIndex = 0;
+    }
+
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (images.isEmpty)
+            _imagePlaceholder()
+          else
+            PageView.builder(
+              key: ValueKey(_galleryImages),
+              itemCount: images.length,
+              onPageChanged: (index) {
+                if (!mounted || !listEquals(_galleryImages, images)) return;
+                setState(() => _imageIndex = index);
+              },
+              itemBuilder: (context, index) => GestureDetector(
+                onTap: () => _viewFullImage(images[index]),
+                child: _networkImage(images[index]),
+              ),
+            ),
+          // Contrast for the status bar without a separate app bar.
+          const Positioned(
+            top: 0, left: 0, right: 0, height: 110,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x55000000), Colors.transparent],
+                  ),
                 ),
               ),
             ),
+          ),
+          Positioned(
+            left: 16,
+            top: topInset + 9,
+            child: _photoButton(
+              icon: Icons.arrow_back_rounded,
+              tooltip: 'Go back',
+              onPressed: () => Navigator.maybePop(context),
+            ),
+          ),
+          Positioned(
+            right: 16,
+            top: topInset + 9,
+            child: _photoButton(
+              icon: Icons.bookmark_border_rounded,
+              tooltip: 'Saved items',
+              // The supplied project does not have a saved-item service yet.
+              onPressed: () => _notice('Saved Items is not implemented yet.'),
+            ),
+          ),
+          Positioned(
+            left: 15, bottom: 36,
+            right: images.isEmpty ? 15 : 78,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _statusRibbon(listing),
+            ),
+          ),
+          if (images.isNotEmpty)
+            Positioned(
+              right: 16, bottom: 38,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0x990B1420),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Text(
+                  '${_imageIndex + 1}/${images.length}',
+                  style: _text(12, color: Colors.white, weight: FontWeight.w700),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _category(String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: _glass(radius: 25, raised: false),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.layers_outlined, size: 19, color: _blue),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(value.trim().isEmpty ? 'Other' : value.trim(),
+                softWrap: true,
+                style: _text(13, color: _blue, weight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _titleCard(ListingModel listing) {
+    final title = Text(
+      listing.title.trim().isEmpty ? 'Untitled item' : listing.title,
+      softWrap: true,
+      style: _text(25, weight: FontWeight.w700, height: 1.15),
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 20),
+      decoration: _glass(radius: 25),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 250 ||
+              MediaQuery.textScalerOf(context).scale(24) > 32) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                title,
+                const SizedBox(height: 10),
+                _category(listing.category),
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(flex: 3, child: title),
+              const SizedBox(width: 11),
+              Container(width: 1, height: 33, color: const Color(0xEFFFFFFF)),
+              const SizedBox(width: 10),
+              Flexible(flex: 2, child: _category(listing.category)),
+            ],
           );
         },
       ),
     );
   }
 
-  // IMAGE GALLERY
-  Widget buildImageGallery(ListingModel listing) {
-
-    final images = listing.imageUrls;
-    // Reset the gallery only when the actual image list changes.
-    if (!listEquals(galleryImages, images)) {
-      galleryImages = List<String>.of(images);
-      currentImageIndex = 0;
-    }
-
-    if (images.isEmpty) {
-
-      return SizedBox(
-        height: 280,
-
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: buildImagePlaceholder(),
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-
-        SizedBox(
-          height: 280,
-
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-
-            child: Stack(
-              children: [
-
-                PageView.builder(
-                  key: ValueKey(galleryImages),
-
-                  itemCount: images.length,
-
-                  onPageChanged: (index) {
-                    if (!mounted || !listEquals(galleryImages, images)) return;
-
-                    setState(() {
-                      currentImageIndex = index;
-                    });
-                  },
-
-                  itemBuilder: (context, index) {
-
-                    return GestureDetector(
-
-                      onTap: () {
-                        viewFullImage(images[index]);
-                      },
-
-                      child: buildNetworkImage(
-                        images[index],
-                      ),
-                    );
-                  },
-                ),
-
-                // IMAGE COUNTER
-                Positioned(
-                  bottom: 12,
-                  right: 12,
-
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-
-                    child: Text(
-                      '${currentImageIndex + 1}/${images.length}',
-
-                      style: const TextStyle(
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        // PAGE INDICATORS
-        if (images.length > 1)
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-
-            children: List.generate(
-              images.length,
-
-                  (index) {
-
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                  ),
-
-                  width: currentImageIndex == index ? 20 : 8,
-                  height: 8,
-
-                  decoration: BoxDecoration(
-                    color: currentImageIndex == index
-                        ? secondaryColor
-                        : Colors.grey.shade300,
-
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                );
-              },
-            ),
-          ),
-      ],
-    );
-  }
-
-  // LOST / FOUND STATUS
-  Widget buildStatusBadge(ListingModel listing) {
-
-    final bool isLost = listing.type == 'lost';
-    final bool isResolved =
-        listing.status == 'resolved';
-
-    final Color color = isResolved
-        ? Colors.green
-        : isLost
-        ? Colors.red
-        : secondaryColor;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 7,
-      ),
-
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
-      ),
-
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-
-        children: [
-
-          Icon(
-            isResolved || !isLost
-                ? Icons.check_circle_outline
-                : Icons.error_outline,
-
-            color: color,
-            size: 18,
-          ),
-
-          const SizedBox(width: 6),
-
-          Text(
-            isResolved
-                ? 'Resolved'
-                : isLost
-                ? 'Missing'
-                : 'Found',
-
-            style: GoogleFonts.tinos(
-              color: color,
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // REUSABLE DETAIL ROW
-  Widget buildDetailRow(
-      IconData icon,
-      String label,
-      String value,
-      ) {
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-
+  Widget _infoRow(IconData icon, String label, String value, {
+    VoidCallback? onTap,
+  }) {
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-
         children: [
-
           Container(
-            width: 44,
-            height: 44,
-
-            decoration: BoxDecoration(
-              color: const Color(0xFFF0F5FF),
-              borderRadius: BorderRadius.circular(12),
-            ),
-
-            child: Icon(
-              icon,
-              color: secondaryColor,
-              size: 23,
-            ),
+            height: 38,
+            width: 38,
+            alignment: Alignment.center,
+            decoration: _glass(radius: 18, raised: false),
+            child: Icon(icon, size: 23, color: _blue),
           ),
-
-          const SizedBox(width: 12),
-
+          const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-
               children: [
-
+                Text(label, softWrap: true,
+                    style: _text(13, color: _muted, weight: FontWeight.w500)),
+                const SizedBox(height: 3),
                 Text(
-                  label,
-
-                  style: GoogleFonts.tinos(
-                    color: Colors.grey,
-                    fontSize: 14,
-                  ),
-                ),
-
-                const SizedBox(height: 4),
-
-                Text(
-                  value,
-
-                  style: GoogleFonts.tinos(
-                    color: primaryColor,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  value.trim().isEmpty ? 'Not specified' : value,
+                  softWrap: true,
+                  style: _text(16, weight: FontWeight.w700, height: 1.3),
                 ),
               ],
             ),
           ),
+          if (onTap != null) ...[
+            const SizedBox(width: 7),
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Icon(Icons.chevron_right_rounded, color: _navy, size: 21),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (onTap == null) return content;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(15),
+        onTap: onTap,
+        child: content,
+      ),
+    );
+  }
+
+  Future<void> _showLocation(String location) async {
+    if (location.trim().isEmpty) return;
+    final copy = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: _background,
+        title: Text('Location', style: _text(20, weight: FontWeight.w700)),
+        content: SingleChildScrollView(
+          child: SelectableText(location, style: _text(16)),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false),
+              child: const Text('Close')),
+          TextButton(onPressed: () => Navigator.pop(context, true),
+              child: const Text('Copy')),
+        ],
+      ),
+    );
+    if (copy != true || !mounted) return;
+    try {
+      await Clipboard.setData(ClipboardData(text: location));
+      if (mounted) _notice('Location copied.');
+    } catch (_) {
+      if (mounted) _notice('Could not copy the location.');
+    }
+  }
+
+  String _formatDate(DateTime? date) {
+    if (date == null) return 'Not available';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final local = date.toLocal();
+    return '${local.day.toString().padLeft(2, '0')} '
+        '${months[local.month - 1]} ${local.year}';
+  }
+
+  Widget _detailsCard(ListingModel listing) {
+    const divider = Padding(
+      padding: EdgeInsets.only(left: 60, right: 12),
+      child: Divider(height: 1, thickness: 1, color: Color(0xB0FFFFFF)),
+    );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      decoration: _glass(radius: 25),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _infoRow(Icons.location_on_outlined, 'Location', listing.location,
+              onTap: listing.location.trim().isEmpty
+                  ? null : () => _showLocation(listing.location)),
+          divider,
+          // Description replaces the incident-date row and is never truncated.
+          _infoRow(Icons.notes_rounded, 'Description', listing.description),
+          divider,
+          _infoRow(Icons.calendar_month_outlined, 'Date Posted',
+              _formatDate(listing.createdAt)),
         ],
       ),
     );
   }
 
-  // DATE FORMATTING
-  String formatDate(DateTime date) {
+  Widget _contact(ListingModel listing) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final own = uid == listing.ownerId;
+    final resolved = listing.status == 'resolved';
 
-    return '${date.day.toString().padLeft(2, '0')}/'
-        '${date.month.toString().padLeft(2, '0')}/'
-        '${date.year}';
-  }
-
-  // CONTACT BUTTON
-  Widget buildContactButton(ListingModel listing) {
-
-    final currentUserId =
-        FirebaseAuth.instance.currentUser?.uid;
-
-    final bool isOwner =
-        currentUserId == listing.ownerId;
-
-    final bool isResolved =
-        listing.status == 'resolved';
-
-    if (isOwner || isResolved) {
-
+    if (own || resolved || listing.status != 'active') {
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(16),
-
-        decoration: BoxDecoration(
-          color: const Color(0xFFF0F5FF),
-          borderRadius: BorderRadius.circular(14),
-        ),
-
+        padding: const EdgeInsets.all(14),
+        decoration: _glass(radius: 25, raised: false),
         child: Text(
-          isOwner
-              ? 'This is your listing'
-              : 'This listing has been resolved',
-
+          own ? 'This is your listing'
+              : resolved ? 'This listing has been resolved'
+              : 'This listing is no longer active',
           textAlign: TextAlign.center,
-
-          style: GoogleFonts.tinos(
-            color: primaryColor,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
+          softWrap: true,
+          style: _text(16, weight: FontWeight.w700),
         ),
       );
     }
 
-    return SizedBox(
+    final radius = BorderRadius.circular(30);
+    return Container(
       width: double.infinity,
-      height: 55,
-
-      child: ElevatedButton.icon(
-
-        onPressed: () => openListingChat(context, listing),
-
-        icon: const Icon(
-          Icons.chat_bubble_outline,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF278EFF), Color(0xFF0759F1), Color(0xFF00B6E8)],
+          stops: [0, .48, 1],
         ),
-
-        label: Text(
-          'Contact Reporter',
-
-          style: GoogleFonts.tinos(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-
-        style: ElevatedButton.styleFrom(
-          backgroundColor: secondaryColor,
-          foregroundColor: Colors.white,
-
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: const Color(0xFFF1FAFF), width: 2),
+        boxShadow: const [
+          BoxShadow(color: Color(0x651B79ED), blurRadius: 13,
+              spreadRadius: -2, offset: Offset(0, 6)),
+        ],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: () => openListingChat(context, listing),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.chat_bubble_outline_rounded,
+                    color: Colors.white, size: 23),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Text(
+                    'Message Owner',
+                    textAlign: TextAlign.center,
+                    softWrap: true,
+                    style: _text(17, color: Colors.white, weight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildListing(ListingModel listing) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.clamp(0.0, 560.0).toDouble();
+        final heroHeight = (width * .88 + topInset * .25)
+            .clamp(250.0, 420.0).toDouble();
+        const overlap = 25.0;
+
+        return Column(
+          children: [
+            Expanded(
+              child: Stack(
+                children: [
+                  SingleChildScrollView(
+                    child: Center(
+                      child: SizedBox(
+                        width: width,
+                        child: Stack(
+                          children: [
+                            Positioned(
+                              top: 0, left: 0, right: 0,
+                              child: _gallery(listing, heroHeight, topInset),
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SizedBox(height: heroHeight - overlap),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                                  child: _titleCard(listing),
+                                ),
+                                const SizedBox(height: 15),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                                  child: _detailsCard(listing),
+                                ),
+                                const SizedBox(height: 18),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Keep the status icons legible even when scrolling long text.
+                  if (topInset > 0)
+                    Positioned(
+                      top: 0, left: 0, right: 0, height: topInset,
+                      child: IgnorePointer(
+                        child: ColoredBox(color: Colors.black.withValues(alpha: .22)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            SafeArea(
+              top: false,
+              minimum: const EdgeInsets.only(bottom: 15),
+              child: Center(
+                child: SizedBox(
+                  width: width,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                    child: _contact(listing),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
-      backgroundColor: Colors.white,
-
-      appBar: AppBar(
-        backgroundColor: primaryColor,
-        foregroundColor: Colors.white,
-        centerTitle: true,
-        elevation: 0,
-
-        title: Text(
-          'Listing Details',
-
-          style: GoogleFonts.tinos(
-            fontSize: 25,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-
-      body: SafeArea(
-
-        child: StreamBuilder<ListingModel?>(
-          stream: listingStream,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              final error = snapshot.error;
-              debugPrint('LISTING DETAILS ERROR: $error');
-              if (error is FirebaseException && error.code == 'permission-denied') {
-                return buildUnavailable('This listing is no longer accessible.', retry: true);
-              }
-              return buildUnavailable('Unable to load this listing.', retry: true);
+      backgroundColor: _background,
+      body: StreamBuilder<ListingModel?>(
+        stream: _listingStream,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            final error = snapshot.error;
+            if (kDebugMode) {
+              debugPrint('LISTING DETAILS ERROR: ${error.runtimeType}');
             }
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CustomLoader(size:100));
-            }
-            final listing = snapshot.data;
-            if (listing == null) {
-              return buildUnavailable('This listing is no longer available.');
-            }
-            final bool isLost = listing.type == 'lost';
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-
-                children: [
-
-                  buildImageGallery(listing),
-
-                  const SizedBox(height: 20),
-
-                  buildStatusBadge(listing),
-
-                  const SizedBox(height: 12),
-
-                  // ITEM TITLE
-                  Text(
-                    listing.title,
-
-                    style: GoogleFonts.tinos(
-                      color: primaryColor,
-                      fontSize: 30,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-
-                  const SizedBox(height: 25),
-
-                  buildDetailRow(
-                    Icons.category_outlined,
-                    'Category',
-                    listing.category,
-                  ),
-
-                  buildDetailRow(
-                    Icons.location_on_outlined,
-                    isLost ? 'Lost Location' : 'Found Location',
-                    listing.location,
-                  ),
-
-                  buildDetailRow(
-                    Icons.calendar_month_outlined,
-                    isLost ? 'Date Lost' : 'Date Found',
-                    formatDate(listing.incidentDate),
-                  ),
-
-                  if (listing.createdAt != null)
-
-                    buildDetailRow(
-                      Icons.access_time,
-                      'Posted On',
-                      formatDate(listing.createdAt!),
-                    ),
-
-                  const Divider(),
-
-                  const SizedBox(height: 15),
-
-                  // DESCRIPTION
-                  Text(
-                    'Description',
-
-                    style: GoogleFonts.tinos(
-                      color: primaryColor,
-                      fontSize: 23,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  Text(
-                    listing.description,
-
-                    style: GoogleFonts.tinos(
-                      color: Colors.black87,
-                      fontSize: 17,
-                      height: 1.5,
-                    ),
-                  ),
-
-                  const SizedBox(height: 30),
-
-                  buildContactButton(listing),
-
-                  const SizedBox(height: 15),
-                ],
-              ),
+            final denied = error is FirebaseException &&
+                error.code == 'permission-denied';
+            return _unavailable(
+              denied ? 'This listing is no longer accessible.'
+                  : 'Unable to load this listing.',
+              retry: true,
             );
-          },
-        ),
+          }
+
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle.dark,
+              child: Center(child: CustomLoader(size: 100)),
+            );
+          }
+
+          final listing = snapshot.data;
+          if (listing == null) return _unavailable('This listing is no longer available.');
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: const SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: Brightness.light,
+              statusBarBrightness: Brightness.dark,
+              systemNavigationBarColor: _background,
+              systemNavigationBarIconBrightness: Brightness.dark,
+              systemNavigationBarContrastEnforced: false,
+            ),
+            child: _buildListing(listing),
+          );
+        },
       ),
     );
   }
 }
 
+class _DetailsRibbonClipper extends CustomClipper<Path> {
+  const _DetailsRibbonClipper();
 
+  @override
+  Path getClip(Size size) {
+    final w = size.width;
+    final h = size.height;
+    return Path()
+      ..moveTo(0, h)
+      ..lineTo(0, 13)
+      ..quadraticBezierTo(0, 0, 15, 0)
+      ..lineTo(w - 7, 0)
+      ..quadraticBezierTo(w, 0, w - 3, 7)
+      ..lineTo(w - 18, h - 6)
+      ..quadraticBezierTo(w - 22, h, w - 33, h)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant _DetailsRibbonClipper oldClipper) => false;
+}

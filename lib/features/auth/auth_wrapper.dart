@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:semes_project/services/match_push.dart';
 import 'package:semes_project/features/auth/auth_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:semes_project/app/main_shell.dart';
@@ -27,7 +28,13 @@ class AuthWrapper extends StatelessWidget {
 
         // If user is logged in
         if (snapshot.hasData) {
-          return MainShell(key: ValueKey(snapshot.data!.uid), initialIndex: initialIndex);
+          final uid = snapshot.data!.uid;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted && FirebaseAuth.instance.currentUser?.uid == uid) {
+              MatchPush.homeReady(uid);
+            }
+          });
+          return MainShell(key: ValueKey(uid), initialIndex: initialIndex);
         }
 
         // If user is logged out
@@ -36,4 +43,5 @@ class AuthWrapper extends StatelessWidget {
     );
   }
 }
+
 

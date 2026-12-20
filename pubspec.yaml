@@ -36,6 +36,7 @@ dependencies:
   firebase_ai: 2.3.0
   firebase_app_check: 0.3.2+10
   firebase_messaging: ^15.2.10
+  audio_waveforms: 2.0.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -60,4 +61,7 @@ flutter:
     - assets/images/mobile.png
     - assets/images/keys.png
     - assets/animations/loading.json
-
+    - assets/images/my_listings_empty.png
+    - assets/images/messages_mailbox.png
+    - assets/images/no_listings_empty.png
+    - assets/images/search_empty.png
