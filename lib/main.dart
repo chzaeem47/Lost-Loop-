@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:semes_project/app/app.dart';
 import 'package:semes_project/services/firebase_options.dart';
+import 'package:semes_project/services/match_push.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,24 +15,45 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+  if (!kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android) {
     try {
       await FirebaseAppCheck.instance.activate(
         androidProvider: kDebugMode
             ? AndroidProvider.debug
             : AndroidProvider.playIntegrity,
       );
+
       if (kDebugMode) {
-        debugPrint('LostLoop App Check debug provider activated');
+        debugPrint(
+          'LostLoop App Check debug provider activated',
+        );
       }
     } catch (error) {
-      // Keep manual listing creation available if App Check fails to start.
-      final reason = error is FirebaseException ? error.code : error.runtimeType;
-      debugPrint('LostLoop App Check activation failed ($reason)');
+      final reason = error is FirebaseException
+          ? error.code
+          : error.runtimeType;
+
+      debugPrint(
+        'LostLoop App Check activation failed ($reason)',
+      );
     }
   }
 
   await GoogleSignIn.instance.initialize();
 
-  runApp(const ProviderScope(child: LostLoop()));
+  runApp(
+    const ProviderScope(
+      child: LostLoop(),
+    ),
+  );
+
+  // Start the notification service after the first frame.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    debugPrint(
+      'LostLoop match push enabled: ${MatchPush.enabled}',
+    );
+
+    MatchPush.start();
+  });
 }
