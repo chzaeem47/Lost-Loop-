@@ -1,3 +1,8 @@
+import { db } from "./config/firebase.js";
+import { protect } from "./middlewares/auth.middleware.js";
+import { verifyAppCheck } from "./middlewares/appCheck.middleware.js";
+import { registerDevice, openMatch } from "./services/match_push.js";
+import { rateLimit } from "express-rate-limit";
 import "dotenv/config";
 import express from "express";
 import helmet from "helmet";
@@ -18,6 +23,15 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/ai", listingAiRoutes);
+
+if (process.env.LOSTLOOP_MATCH_PUSH === "1") {
+    app.post("/api/match-device",
+        rateLimit({ windowMs: 60000, limit: 30 }),
+        protect, verifyAppCheck, express.json({ limit: "6kb" }), registerDevice(db));
+    app.post("/api/match-open",
+        rateLimit({ windowMs: 60000, limit: 30 }),
+        protect, verifyAppCheck, express.json({ limit: "1kb" }), openMatch(db));
+}
 
 app.use((req, res) => {
     res.status(404).json({
@@ -54,3 +68,4 @@ app.use((error, req, res, next) => {
 
 // Vercel discovers this Express application.
 export default app;
+

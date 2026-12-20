@@ -3,13 +3,6 @@ import 'package:geolocator/geolocator.dart';
 
 class LocationService {
 
-  // COMSATS Sahiwal reference coordinates.
-  static const double campusLatitude = 30.641621;
-  static const double campusLongitude = 73.149107;
-
-  // Allowed radius in meters.
-  static const double campusRadius = 1000.0;
-
   // Retrieve the user's current GPS position.
   Future<Position> getCurrentLocation() async {
 
@@ -82,38 +75,22 @@ class LocationService {
     );
   }
 
-  // Calculate distance from COMSATS.
-  double distanceFromCampus({
-    required double latitude,
-    required double longitude,
+  // Location is about the incident and may be provided from anywhere.
+  static bool validCoordinates({
+    required double? latitude,
+    required double? longitude,
   }) {
-    return calculateDistance(
-      startLatitude: campusLatitude,
-      startLongitude: campusLongitude,
-      endLatitude: latitude,
-      endLongitude: longitude,
-    );
+    return latitude != null && longitude != null &&
+        latitude.isFinite && longitude.isFinite &&
+        latitude >= -90 && latitude <= 90 &&
+        longitude >= -180 && longitude <= 180;
   }
 
-  // Validate the selected location.
-  bool isWithinCampusRange({
-    required double latitude,
-    required double longitude,
+  static bool validOptionalCoordinates({
+    required double? latitude,
+    required double? longitude,
   }) {
-    if (!latitude.isFinite ||
-        !longitude.isFinite ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180) {
-      return false;
-    }
-
-    final distance = distanceFromCampus(
-      latitude: latitude,
-      longitude: longitude,
-    );
-
-    return distance <= campusRadius;
+    return (latitude == null && longitude == null) ||
+        validCoordinates(latitude: latitude, longitude: longitude);
   }
 }

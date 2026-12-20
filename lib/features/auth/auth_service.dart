@@ -1,3 +1,4 @@
+import '../../services/match_push.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:semes_project/features/profile/user_service.dart';
@@ -30,6 +31,7 @@ class AuthService {
       _auth.sendPasswordResetEmail(email: email.trim());
 
   Future<void> signOut() async {
+    await MatchPush.unregister();
     try {
       await GoogleSignIn.instance.signOut();
     } catch (_) {
@@ -38,3 +40,4 @@ class AuthService {
     await _auth.signOut();
   }
 }
+
