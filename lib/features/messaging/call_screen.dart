@@ -1,3 +1,4 @@
+import 'package:semes_project/shared/loop_touch.dart';
 import 'chat_screen.dart' show ChatRoom;
 
 import 'call_layout.dart';
@@ -19,11 +20,11 @@ bool _busy = false;
 // Each call gets exactly one timeline entry. Transactions resolve racing
 // answers, timeouts and cancellation from separate devices.
 Future<void> _settle(
-    DocumentReference<_Map> ref, {
-      String? answer,
-      bool decline = false,
-      bool unansweredOnly = false,
-    }) async {
+  DocumentReference<_Map> ref, {
+  String? answer,
+  bool decline = false,
+  bool unansweredOnly = false,
+}) async {
   final uid = FirebaseAuth.instance.currentUser?.uid;
   if (uid == null) return;
   await ref.firestore.runTransaction((tx) async {
@@ -38,12 +39,8 @@ Future<void> _settle(
     // without adding an unread missed-call event after a block.
     final caller = d['caller'] as String, callee = d['callee'] as String;
     final users = ref.firestore.collection('users');
-    final from = await tx.get(
-      users.doc(caller).collection('blocked').doc(callee),
-    );
-    final to = await tx.get(
-      users.doc(callee).collection('blocked').doc(caller),
-    );
+    final from = await tx.get(users.doc(caller).collection('blocked').doc(callee));
+    final to = await tx.get(users.doc(callee).collection('blocked').doc(caller));
     if (from.exists || to.exists) {
       if (answer != null) throw StateError('Call unavailable');
       tx.delete(ref);
@@ -82,10 +79,10 @@ Future<void> _settle(
 }
 
 Future<void> _end(
-    DocumentReference<_Map> ref, {
-      bool decline = false,
-      bool unansweredOnly = false,
-    }) async {
+  DocumentReference<_Map> ref, {
+  bool decline = false,
+  bool unansweredOnly = false,
+}) async {
   try {
     await _settle(ref, decline: decline, unansweredOnly: unansweredOnly);
   } catch (e) {
@@ -94,38 +91,31 @@ Future<void> _end(
 }
 
 Future<void> startLoopCall(
-    BuildContext context,
-    String chat,
-    String peer,
-    String name,
-    bool video, {
-      DocumentSnapshot<_Map>? invite,
-    }) async {
+  BuildContext context,
+  String chat,
+  String peer,
+  String name,
+  bool video, {
+  DocumentSnapshot<_Map>? invite,
+}) async {
   final uid = FirebaseAuth.instance.currentUser?.uid;
   if (_busy || uid == null) return;
   _busy = true;
   try {
-    final access = await ChatService(
-      uid,
-    ).checkAccess(peer).timeout(const Duration(seconds: 10));
+    final access = await ChatService(uid).checkAccess(peer).timeout(const Duration(seconds: 10));
     if (!access.allowed) {
       if (invite != null) {
         await _end(invite.reference, unansweredOnly: true);
       } else if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              access.mine
-                  ? 'Unblock this account to call.'
-                  : 'Calls are unavailable.',
-            ),
+            content: Text(access.mine ? 'Unblock this account to call.' : 'Calls are unavailable.'),
           ),
         );
       }
       return;
     }
-    if (!context.mounted || FirebaseAuth.instance.currentUser?.uid != uid)
-      return;
+    if (!context.mounted || FirebaseAuth.instance.currentUser?.uid != uid) return;
     if (ChatAudio.recording) {
       if (invite != null) await _end(invite.reference, unansweredOnly: true);
       if (context.mounted)
@@ -159,14 +149,10 @@ Future<void> startLoopCall(
         ),
       ),
     );
-    if (!context.mounted || FirebaseAuth.instance.currentUser?.uid != uid)
-      return;
+    if (!context.mounted || FirebaseAuth.instance.currentUser?.uid != uid) return;
     void openChat() {
-      if (context.mounted &&
-          context.findAncestorWidgetOfExactType<ChatRoom>() != null)
-        return;
-      if (!context.mounted || FirebaseAuth.instance.currentUser?.uid != uid)
-        return;
+      if (context.mounted && context.findAncestorWidgetOfExactType<ChatRoom>() != null) return;
+      if (!context.mounted || FirebaseAuth.instance.currentUser?.uid != uid) return;
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => ChatRoom(
@@ -182,18 +168,15 @@ Future<void> startLoopCall(
     if (response == 'message') openChat();
     if (response == 'remind') {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Reminder in 10 minutes while LostLoop stays open.'),
-        ),
+        const SnackBar(content: Text('Reminder in 10 minutes while LostLoop stays open.')),
       );
       Timer(const Duration(minutes: 10), () {
-        if (!context.mounted || FirebaseAuth.instance.currentUser?.uid != uid)
-          return;
+        if (!context.mounted || FirebaseAuth.instance.currentUser?.uid != uid) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text('Remember to return your call.'),
             duration: const Duration(seconds: 15),
-            action: SnackBarAction(label: 'Chat', onPressed: openChat),
+            action: SnackBarAction(label: 'Chat', onPressed: LoopTouch.bind(Cue.tap, openChat)!),
           ),
         );
       });
@@ -202,9 +185,7 @@ Future<void> startLoopCall(
     debugPrint('Call access: $e');
     if (context.mounted && invite == null)
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unable to start a call. Check your connection.'),
-        ),
+        const SnackBar(content: Text('Unable to start a call. Check your connection.')),
       );
   } finally {
     _busy = false;
@@ -240,9 +221,7 @@ class _ChatSessionState extends State<ChatSession> with WidgetsBindingObserver {
           'name': d['name']?.toString() ?? '',
           'photoURL': d['photoURL']?.toString() ?? '',
         };
-        if (identity?['name'] == next['name'] &&
-            identity?['photoURL'] == next['photoURL'])
-          return;
+        if (identity?['name'] == next['name'] && identity?['photoURL'] == next['photoURL']) return;
         identity = next;
         names.clear();
         sync();
@@ -260,10 +239,10 @@ class _ChatSessionState extends State<ChatSession> with WidgetsBindingObserver {
           .where('state', isEqualTo: 'ringing')
           .snapshots(includeMetadataChanges: true)
           .listen((snap) {
-        if (snap.metadata.isFromCache) return;
-        pending = snap.docs;
-        check();
-      }, onError: logError),
+            if (snap.metadata.isFromCache) return;
+            pending = snap.docs;
+            check();
+          }, onError: logError),
     );
   }
 
@@ -281,9 +260,9 @@ class _ChatSessionState extends State<ChatSession> with WidgetsBindingObserver {
           .doc(uid)
           .set(info, SetOptions(merge: true))
           .catchError((Object e) {
-        names.remove(id);
-        logError(e);
-      });
+            names.remove(id);
+            logError(e);
+          });
     }
   }
 
@@ -293,9 +272,7 @@ class _ChatSessionState extends State<ChatSession> with WidgetsBindingObserver {
   }
 
   void check() {
-    if (!mounted ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
-      return;
+    if (!mounted || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
     for (final doc in pending) {
       if (!handled.add(doc.id)) continue;
       final d = doc.data();
@@ -306,14 +283,7 @@ class _ChatSessionState extends State<ChatSession> with WidgetsBindingObserver {
         _end(doc.reference, unansweredOnly: true);
         continue;
       }
-      startLoopCall(
-        context,
-        d['chat'],
-        d['caller'],
-        'LostLoop user',
-        d['video'],
-        invite: doc,
-      );
+      startLoopCall(context, d['chat'], d['caller'], 'LostLoop user', d['video'], invite: doc);
     }
   }
 
@@ -370,12 +340,11 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
       ready = false;
   int seconds = 0;
   late String label = incoming ? 'Incoming' : 'Calling';
-  late final profile = ChatService(
-    widget.uid,
-  ).profile(widget.chat, widget.peer);
+  late final profile = ChatService(widget.uid).profile(widget.chat, widget.peer);
   @override
   void initState() {
     super.initState();
+    LoopTouch.enterCall();
     WidgetsBinding.instance.addObserver(this);
     auth = FirebaseAuth.instance.authStateChanges().listen((u) {
       if (u?.uid != widget.uid) leave();
@@ -384,12 +353,12 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
         .watchAccess(widget.peer)
         .listen(
           (pair) {
-        if (!pair.allowed && mounted && !finished) leave('Call ended');
-      },
-      onError: (Object e) {
-        if (mounted && !finished) leave('Call unavailable.');
-      },
-    );
+            if (!pair.allowed && mounted && !finished) leave('Call ended');
+          },
+          onError: (Object e) {
+            if (mounted && !finished) leave('Call unavailable.');
+          },
+        );
     arm(50);
     if (incoming) {
       watch();
@@ -400,10 +369,7 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
 
   void arm(int n) {
     timeout?.cancel();
-    timeout = Timer(
-      Duration(seconds: n),
-          () => leave('No connection. Try again.'),
-    );
+    timeout = Timer(Duration(seconds: n), () => leave('No connection. Try again.'));
   }
 
   @override
@@ -412,9 +378,7 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
   }
 
   void watch() {
-    sub = widget.ref.snapshots(includeMetadataChanges: true).listen((
-        doc,
-        ) async {
+    sub = widget.ref.snapshots(includeMetadataChanges: true).listen((doc) async {
       if (!mounted || finished || doc.metadata.isFromCache) return;
       final d = doc.data();
       if (d == null) {
@@ -430,9 +394,7 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
         arm(25);
         setState(() => label = 'Connecting');
         try {
-          await pc!.setRemoteDescription(
-            RTCSessionDescription(d['answer'], 'answer'),
-          );
+          await pc!.setRemoteDescription(RTCSessionDescription(d['answer'], 'answer'));
         } catch (_) {
           leave('Could not connect.');
         }
@@ -486,8 +448,7 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
       }
       pc = conn;
       conn.onTrack = (ev) {
-        if (!finished && widget.video && ev.streams.isNotEmpty)
-          remote.srcObject = ev.streams.first;
+        if (!finished && widget.video && ev.streams.isNotEmpty) remote.srcObject = ev.streams.first;
       };
       conn.onConnectionState = (state) {
         if (finished) return;
@@ -498,41 +459,29 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
           elapsed ??= Timer.periodic(const Duration(seconds: 1), (_) {
             if (mounted) setState(() => seconds++);
           });
-        } else if (state ==
-            RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
+        } else if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
           leave('Call connection failed.');
-        } else if (state ==
-            RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
+        } else if (state == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
           disconnect?.cancel();
-          disconnect = Timer(
-            const Duration(seconds: 8),
-                () => leave('Connection lost.'),
-          );
+          disconnect = Timer(const Duration(seconds: 8), () => leave('Connection lost.'));
         }
       };
       for (final t in stream.getTracks()) {
         await conn.addTrack(t, stream);
       }
       await Helper.setSpeakerphoneOn(speaker);
-      if (incoming)
-        await conn.setRemoteDescription(
-          RTCSessionDescription(widget.offer, 'offer'),
-        );
+      if (incoming) await conn.setRemoteDescription(RTCSessionDescription(widget.offer, 'offer'));
       final ice = Completer<void>();
       conn.onIceGatheringState = (s) {
-        if (s == RTCIceGatheringState.RTCIceGatheringStateComplete &&
-            !ice.isCompleted)
+        if (s == RTCIceGatheringState.RTCIceGatheringStateComplete && !ice.isCompleted)
           ice.complete();
       };
-      final desc = incoming
-          ? await conn.createAnswer()
-          : await conn.createOffer();
+      final desc = incoming ? await conn.createAnswer() : await conn.createOffer();
       await conn.setLocalDescription(desc);
       await ice.future.timeout(const Duration(seconds: 7), onTimeout: () {});
       if (finished) return;
       final sdp = (await conn.getLocalDescription())?.sdp;
-      if (sdp == null || !sdp.contains('a=candidate:'))
-        throw StateError('No network candidate');
+      if (sdp == null || !sdp.contains('a=candidate:')) throw StateError('No network candidate');
       if (finished) return;
       if (incoming) {
         await _settle(widget.ref, answer: sdp);
@@ -565,19 +514,12 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
     if (finished) return;
     finished = true;
     if (remove)
-      _end(
-        widget.ref,
-        decline: action != null,
-        unansweredOnly: incoming && !acceptedHere,
-      );
+      _end(widget.ref, decline: action != null, unansweredOnly: incoming && !acceptedHere);
     if (!mounted) return;
     final route = ModalRoute.of<String>(context);
     if (message != null)
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
-    if (route != null && route.isActive)
-      Navigator.of(context).removeRoute(route, action);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    if (route != null && route.isActive) Navigator.of(context).removeRoute(route, action);
   }
 
   Future<void> release() async {
@@ -605,6 +547,7 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
     disconnect?.cancel();
     elapsed?.cancel();
     release();
+    LoopTouch.leaveCall();
     super.dispose();
   }
 
@@ -664,8 +607,7 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
     builder: (context, snap) {
       final p = snap.data?.data();
       final n = p?['name']?.toString().trim() ?? '';
-      final time =
-          '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+      final time = '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
       final status = waiting
           ? (widget.video ? 'Incoming video call' : 'Incoming voice call')
           : connected
@@ -693,17 +635,14 @@ class _CallState extends State<_Call> with WidgetsBindingObserver {
         onCamera: videoReady ? _camera : null,
         onFlip: videoReady && camera ? _flip : null,
         remoteView: connected && videoReady
-            ? RTCVideoView(
-          remote,
-          objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
-        )
+            ? RTCVideoView(remote, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)
             : null,
         selfView: videoReady && camera
             ? RTCVideoView(
-          local,
-          mirror: frontCamera,
-          objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
-        )
+                local,
+                mirror: frontCamera,
+                objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+              )
             : null,
       );
     },

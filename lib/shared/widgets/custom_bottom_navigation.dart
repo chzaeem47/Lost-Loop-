@@ -1,3 +1,4 @@
+import 'package:semes_project/shared/loop_touch.dart';
 import 'package:flutter/material.dart';
 
 class CustomBottomNavigation extends StatelessWidget {
@@ -50,7 +51,6 @@ class CustomBottomNavigation extends StatelessWidget {
                     // ============================
                     // MAIN NAVIGATION BACKGROUND
                     // ============================
-
                     const Positioned.fill(
                       child: CustomPaint(
                         painter: _NavigationBackgroundPainter(),
@@ -126,9 +126,9 @@ class CustomBottomNavigation extends StatelessWidget {
                           ),
                         ),
                       ),
+
                     // PROFILE
                     // ============================
-
                     _buildTab(
                       index: 4,
                       centerX: 508,
@@ -179,8 +179,11 @@ class CustomBottomNavigation extends StatelessWidget {
           child: Material(
             color: Colors.transparent,
 
-            child: InkWell(
-              onTap: () => onTabSelected?.call(index),
+            child: PressInk(
+              cue: Cue.nav,
+              onTap: onTabSelected == null
+                  ? null
+                  : () => onTabSelected?.call(index),
 
               borderRadius: BorderRadius.circular(50),
 
@@ -203,16 +206,16 @@ class CustomBottomNavigation extends StatelessWidget {
 
                     gradient: isSelected
                         ? const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFF4A8AFB),
-                        Color(0xFF235FFF),
-                        Color(0xFF1452F4),
-                        Color(0xFF2380F9),
-                      ],
-                      stops: [0.0, 0.30, 0.70, 1.0],
-                    )
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0xFF4A8AFB),
+                              Color(0xFF235FFF),
+                              Color(0xFF1452F4),
+                              Color(0xFF2380F9),
+                            ],
+                            stops: [0.0, 0.30, 0.70, 1.0],
+                          )
                         : null,
 
                     border: isSelected
@@ -221,13 +224,13 @@ class CustomBottomNavigation extends StatelessWidget {
 
                     boxShadow: isSelected
                         ? const [
-                      BoxShadow(
-                        color: Color(0x604A9EFF),
-                        blurRadius: 10,
-                        spreadRadius: 1,
-                        offset: Offset(0, 4),
-                      ),
-                    ]
+                            BoxShadow(
+                              color: Color(0x604A9EFF),
+                              blurRadius: 10,
+                              spreadRadius: 1,
+                              offset: Offset(0, 4),
+                            ),
+                          ]
                         : const [],
                   ),
 
@@ -327,16 +330,19 @@ class CustomBottomNavigation extends StatelessWidget {
               shape: const CircleBorder(),
               clipBehavior: Clip.antiAlias,
 
-              child: InkWell(
+              child: PressInk(
                 customBorder: const CircleBorder(),
 
-                onTap: () {
-                  if (onAddPressed != null) {
-                    onAddPressed!();
-                  } else {
-                    onTabSelected?.call(3);
-                  }
-                },
+                cue: Cue.primary,
+                onTap: onTabSelected == null && onAddPressed == null
+                    ? null
+                    : () {
+                        if (onAddPressed != null) {
+                          onAddPressed!();
+                        } else {
+                          onTabSelected?.call(3);
+                        }
+                      },
 
                 splashColor: const Color(0x30FFFFFF),
 
@@ -376,19 +382,19 @@ class _NavigationBackgroundPainter extends CustomPainter {
     final Path background = Path()
       ..moveTo(58, 39)
       ..lineTo(222, 39)
-    // Left shoulder around the central button
+      // Left shoulder around the central button
       ..cubicTo(240, 39, 239, 18, 260, 10)
-    // Raised center
+      // Raised center
       ..quadraticBezierTo(287, -1, 314, 10)
-    // Right shoulder around the central button
+      // Right shoulder around the central button
       ..cubicTo(335, 18, 334, 39, 352, 39)
       ..lineTo(518, 39)
-    // Right rounded edge
+      // Right rounded edge
       ..cubicTo(545, 39, 566, 60, 566, 86.5)
       ..cubicTo(566, 113, 545, 134, 518, 134)
-    // Bottom edge
+      // Bottom edge
       ..lineTo(58, 134)
-    // Left rounded edge
+      // Left rounded edge
       ..cubicTo(31, 134, 10, 113, 10, 86.5)
       ..cubicTo(10, 60, 31, 39, 58, 39)
       ..close();
@@ -486,9 +492,9 @@ class _NavigationIconPainter extends CustomPainter {
       ..isAntiAlias = true;
 
     switch (icon) {
-    // ========================================
-    // HOME OUTLINE
-    // ========================================
+      // ========================================
+      // HOME OUTLINE
+      // ========================================
 
       case _NavigationIcon.home:
         final Path roof = Path()
@@ -511,9 +517,9 @@ class _NavigationIconPainter extends CustomPainter {
 
         break;
 
-    // ========================================
-    // SEARCH OUTLINE
-    // ========================================
+      // ========================================
+      // SEARCH OUTLINE
+      // ========================================
 
       case _NavigationIcon.search:
         canvas.drawCircle(const Offset(16, 16), 12, paint);
@@ -522,9 +528,9 @@ class _NavigationIconPainter extends CustomPainter {
 
         break;
 
-    // ========================================
-    // ADD / PLUS
-    // ========================================
+      // ========================================
+      // ADD / PLUS
+      // ========================================
 
       case _NavigationIcon.add:
         paint.strokeWidth = 3.8;
@@ -535,9 +541,9 @@ class _NavigationIconPainter extends CustomPainter {
 
         break;
 
-    // ========================================
-    // MESSAGES OUTLINE
-    // ========================================
+      // ========================================
+      // MESSAGES OUTLINE
+      // ========================================
 
       case _NavigationIcon.messages:
         final Path message = Path()
@@ -556,9 +562,9 @@ class _NavigationIconPainter extends CustomPainter {
 
         break;
 
-    // ========================================
-    // PROFILE OUTLINE
-    // ========================================
+      // ========================================
+      // PROFILE OUTLINE
+      // ========================================
 
       case _NavigationIcon.profile:
         canvas.drawCircle(const Offset(20, 10), 7.5, paint);

@@ -1,3 +1,4 @@
+import 'package:semes_project/shared/loop_touch.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -32,9 +33,9 @@ class CustomDropdown<T extends Object> extends StatelessWidget {
     this.width = 280,
     this.menuWidth = 250,
   }) : assert(height > 0),
-        assert(width == null || width > 0),
-        assert(menuWidth > 0),
-        assert(menuMaxHeight > 0);
+       assert(width == null || width > 0),
+       assert(menuWidth > 0),
+       assert(menuMaxHeight > 0);
 
   static const Color _blue = Color(0xFF143DF4);
   static const Color _navy = Color(0xFF10143D);
@@ -42,11 +43,8 @@ class CustomDropdown<T extends Object> extends StatelessWidget {
 
   String _label(T item) => labelBuilder?.call(item) ?? item.toString();
 
-  TextStyle _style(Color color) => GoogleFonts.ibmPlexSans(
-    fontSize: 14,
-    fontWeight: FontWeight.w600,
-    color: color,
-  );
+  TextStyle _style(Color color) =>
+      GoogleFonts.ibmPlexSans(fontSize: 14, fontWeight: FontWeight.w600, color: color);
 
   Widget _labelText(String text, Color color) => FittedBox(
     fit: BoxFit.scaleDown,
@@ -72,16 +70,24 @@ class CustomDropdown<T extends Object> extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _surface(options, current, onChanged == null ? null : (next) {
-              field.didChange(next);
-              onChanged?.call(next);
-            }, error: field.hasError),
+            _surface(
+              options,
+              current,
+              onChanged == null
+                  ? null
+                  : (next) {
+                      field.didChange(next);
+                      onChanged?.call(next);
+                    },
+              error: field.hasError,
+            ),
             if (field.hasError)
               Padding(
                 padding: const EdgeInsets.only(left: 13, top: 6),
-                child: Text(field.errorText!, style: GoogleFonts.ibmPlexSans(
-                  fontSize: 12, color: const Color(0xFFB3261E),
-                )),
+                child: Text(
+                  field.errorText!,
+                  style: GoogleFonts.ibmPlexSans(fontSize: 12, color: const Color(0xFFB3261E)),
+                ),
               ),
           ],
         ),
@@ -93,13 +99,16 @@ class CustomDropdown<T extends Object> extends StatelessWidget {
     );
   }
 
-  Future<void> _openMenu(BuildContext context, List<T> options, T? current,
-      ValueChanged<T?> changed) async {
-    final overlay = Navigator.of(context, rootNavigator: true)
-        .overlay?.context.findRenderObject();
+  Future<void> _openMenu(
+    BuildContext context,
+    List<T> options,
+    T? current,
+    ValueChanged<T?> changed,
+  ) async {
+    final overlay = Navigator.of(context, rootNavigator: true).overlay?.context.findRenderObject();
     final anchor = context.findRenderObject();
-    if (overlay is! RenderBox || anchor is! RenderBox ||
-        !overlay.hasSize || !anchor.hasSize) return;
+    if (overlay is! RenderBox || anchor is! RenderBox || !overlay.hasSize || !anchor.hasSize)
+      return;
 
     // Center the popup in the usable screen, NOT in the text area of the button.
     final screenWidth = overlay.size.width;
@@ -111,8 +120,7 @@ class CustomDropdown<T extends Object> extends StatelessWidget {
     final popupWidth = menuWidth.clamp(0.0, availableWidth).toDouble();
     final left = leftLimit + (availableWidth - popupWidth) / 2;
     final right = screenWidth - left - popupWidth;
-    final y = anchor.localToGlobal(Offset(0, anchor.size.height),
-        ancestor: overlay).dy + 5;
+    final y = anchor.localToGlobal(Offset(0, anchor.size.height), ancestor: overlay).dy + 5;
     final top = y.clamp(0.0, overlay.size.height).toDouble();
 
     final selected = await showMenu<T>(
@@ -143,77 +151,89 @@ class CustomDropdown<T extends Object> extends StatelessWidget {
           child: Container(
             height: 42,
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: isSelected ? BoxDecoration(
-              borderRadius: BorderRadius.circular(13),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF4A8AFB), Color(0xFF235FFF), _blue, Color(0xFF2380F9)],
-                stops: [0, .3, .7, 1],
-              ),
-              border: Border.all(color: const Color(0xFF83C4FF)),
-            ) : null,
-            child: Row(children: [
-              Expanded(child: _labelText(_label(item), isSelected ? Colors.white : _navy)),
-              if (isSelected) ...[
-                const SizedBox(width: 8),
-                const Icon(Icons.check_rounded, color: Colors.white, size: 18),
+            decoration: isSelected
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(13),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF4A8AFB), Color(0xFF235FFF), _blue, Color(0xFF2380F9)],
+                      stops: [0, .3, .7, 1],
+                    ),
+                    border: Border.all(color: const Color(0xFF83C4FF)),
+                  )
+                : null,
+            child: Row(
+              children: [
+                Expanded(child: _labelText(_label(item), isSelected ? Colors.white : _navy)),
+                if (isSelected) ...[
+                  const SizedBox(width: 8),
+                  const Icon(Icons.check_rounded, color: Colors.white, size: 18),
+                ],
               ],
-            ]),
+            ),
           ),
         );
       }).toList(),
     );
     if (!context.mounted || selected == null || selected == current) return;
+    LoopTouch.play(Cue.select);
     changed(selected);
   }
 
-  Widget _surface(List<T> options, T? current, ValueChanged<T?>? changed,
-      {bool error = false}) {
+  Widget _surface(List<T> options, T? current, ValueChanged<T?>? changed, {bool error = false}) {
     final enabled = changed != null && options.isNotEmpty;
     final color = enabled ? _navy : _muted;
     final corners = BorderRadius.circular(radius ?? height / 2);
     final label = current == null ? hint : _label(current);
-    return Builder(builder: (buttonContext) => Container(
-      height: height,
-      decoration: BoxDecoration(
-        borderRadius: corners,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFF8FAFF), Color(0xFFEAF3FE), Color(0xFFDCE9FC)],
-          stops: [0, .5, 1],
-        ),
-        border: Border.all(
-          color: error ? const Color(0xFFB3261E) : const Color(0xEFFFFFFF),
-          width: error ? 1.4 : 1.1,
-        ),
-        boxShadow: const [
-          BoxShadow(color: Color(0x4082A9E8), blurRadius: 8, offset: Offset(0, 4)),
-          BoxShadow(color: Color(0x90FFFFFF), blurRadius: 5, offset: Offset(-2, -2)),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: corners,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
+    return Builder(
+      builder: (buttonContext) => Container(
+        height: height,
+        decoration: BoxDecoration(
           borderRadius: corners,
-          onTap: enabled ? () => _openMenu(buttonContext, options, current, changed!) : null,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13),
-            child: Row(children: [
-              if (icon != null) ...[
-                Icon(icon, size: 21, color: color),
-                const SizedBox(width: 9),
-              ],
-              Expanded(child: _labelText(label, current == null ? _muted : color)),
-              const SizedBox(width: 8),
-              Icon(Icons.keyboard_arrow_down_rounded, color: color, size: 23),
-            ]),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFF8FAFF), Color(0xFFEAF3FE), Color(0xFFDCE9FC)],
+            stops: [0, .5, 1],
+          ),
+          border: Border.all(
+            color: error ? const Color(0xFFB3261E) : const Color(0xEFFFFFFF),
+            width: error ? 1.4 : 1.1,
+          ),
+          boxShadow: const [
+            BoxShadow(color: Color(0x4082A9E8), blurRadius: 8, offset: Offset(0, 4)),
+            BoxShadow(color: Color(0x90FFFFFF), blurRadius: 5, offset: Offset(-2, -2)),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: corners,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            borderRadius: corners,
+            enableFeedback: false,
+            onTap: LoopTouch.bind(
+              Cue.select,
+              enabled ? () => _openMenu(buttonContext, options, current, changed) : null,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              child: Row(
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 21, color: color),
+                    const SizedBox(width: 9),
+                  ],
+                  Expanded(child: _labelText(label, current == null ? _muted : color)),
+                  const SizedBox(width: 8),
+                  Icon(Icons.keyboard_arrow_down_rounded, color: color, size: 23),
+                ],
+              ),
+            ),
           ),
         ),
       ),
-    ));
+    );
   }
 }

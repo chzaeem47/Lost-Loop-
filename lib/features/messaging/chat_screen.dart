@@ -1,3 +1,4 @@
+import 'package:semes_project/shared/loop_touch.dart';
 import 'chat_activity.dart';
 import 'chat_controls.dart';
 
@@ -10,36 +11,29 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:semes_project/features/messaging/custom_chat_card.dart';
 
 import '../../shared/widgets/custom_loader.dart';
+import '../../shared/widgets/lost_loop_ai_button.dart';
 import '../../shared/widgets/custom_app_bar.dart';
 import '../listings/listing_model.dart';
+import '../search/search_screen.dart';
 import 'chat_service.dart';
 import 'call_screen.dart';
 import 'chat_media.dart';
 
-ChatMessageStatus _receipt(
-    DocumentSnapshot<Map<String, dynamic>> doc,
-    Map<String, dynamic>? peer,
-    ) {
+ChatMessageStatus _receipt(DocumentSnapshot<Map<String, dynamic>> doc, Map<String, dynamic>? peer) {
   if (doc.metadata.hasPendingWrites) return ChatMessageStatus.pending;
   final time = doc.data()?['createdAt'];
   if (time is Timestamp) {
     for (final key in ['seen', 'delivered']) {
       final mark = peer?[key];
       if (mark is Timestamp && mark.compareTo(time) >= 0) {
-        return key == 'seen'
-            ? ChatMessageStatus.seen
-            : ChatMessageStatus.delivered;
+        return key == 'seen' ? ChatMessageStatus.seen : ChatMessageStatus.delivered;
       }
     }
   }
   return ChatMessageStatus.sent;
 }
 
-void _received(
-    ChatService service,
-    String chat,
-    QueryDocumentSnapshot<Map<String, dynamic>> doc,
-    ) {
+void _received(ChatService service, String chat, QueryDocumentSnapshot<Map<String, dynamic>> doc) {
   final time = doc.data()['createdAt'];
   if (doc.data()['senderId'] != service.uid && time is Timestamp) {
     service.acknowledge(chat, time).catchError((Object e) {
@@ -52,28 +46,23 @@ const _blue = Color(0xFF143DF4);
 const _navy = Color(0xFF10143D);
 const _muted = Color(0xFF52617D);
 const _background = AppbarWidget.background;
-const _logo = 'assets/images/infinity_logo.png';
 
-TextStyle _font(
-    double size, {
-      Color color = _navy,
-      FontWeight weight = FontWeight.w500,
-    }) => GoogleFonts.ibmPlexSans(fontSize: size, color: color, fontWeight: weight);
+TextStyle _font(double size, {Color color = _navy, FontWeight weight = FontWeight.w500}) =>
+    GoogleFonts.ibmPlexSans(fontSize: size, color: color, fontWeight: weight);
 
 String _name(Map<String, dynamic>? profile) {
   final name = profile?['name']?.toString().trim() ?? '';
   return name.isEmpty ? 'LostLoop user' : name;
 }
 
-String? _photo(Map<String, dynamic>? profile) =>
-    profile?['photoURL']?.toString();
+String? _photo(Map<String, dynamic>? profile) => profile?['photoURL']?.toString();
 
 Future<void> openListingChat(BuildContext context, ListingModel listing) async {
   final uid = FirebaseAuth.instance.currentUser?.uid;
   if (uid == null || uid == listing.ownerId || listing.status != 'active') {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('You cannot contact this listing.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('You cannot contact this listing.')));
     return;
   }
   await Navigator.of(context).push(
@@ -95,12 +84,14 @@ class ChatInbox extends StatefulWidget {
   final bool embedded;
   final VoidCallback? onOpenProfile;
   final VoidCallback? onOpenNotifications;
+  final VoidCallback? onBrowseListings;
   const ChatInbox({
     super.key,
     this.activity,
     this.embedded = false,
     this.onOpenProfile,
     this.onOpenNotifications,
+    this.onBrowseListings,
   });
   @override
   State<ChatInbox> createState() => _ChatInboxState();
@@ -111,8 +102,8 @@ class _ChatInboxState extends State<ChatInbox> {
   final Map<String, Map<String, dynamic>> _conversations = {};
   final Map<String, Map<String, dynamic>> _profiles = {};
   final Map<String, QueryDocumentSnapshot<Map<String, dynamic>>> _latest = {};
-  final Map<String, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>
-  _messageSubscriptions = {};
+  final Map<String, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>> _messageSubscriptions =
+      {};
   final Map<String, StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>>
   _profileSubscriptions = {};
   final Set<String> _previewErrors = {};
@@ -148,8 +139,7 @@ class _ChatInboxState extends State<ChatInbox> {
     _activity = widget.activity ?? ChatActivity(uid);
     _activity!.addListener(_preferencesChanged);
     _service = ChatService(uid);
-    _preferences = ChatInboxPreferences.forUser(uid)
-      ..addListener(_preferencesChanged);
+    _preferences = ChatInboxPreferences.forUser(uid)..addListener(_preferencesChanged);
     unawaited(_loadPreferences());
     _listenInbox();
   }
@@ -216,39 +206,37 @@ class _ChatInboxState extends State<ChatInbox> {
           .messages(id, 1)
           .listen(
             (messages) {
-          if (!mounted || !_conversations.containsKey(id)) return;
-          setState(() {
-            _previewErrors.remove(id);
-            if (messages.docs.isEmpty) {
-              _latest.remove(id);
-            } else {
-              _latest[id] = messages.docs.first;
-            }
-          });
-        },
-        onError: (Object error) {
-          if (mounted && _conversations.containsKey(id))
-            setState(() => _previewErrors.add(id));
-        },
-      );
+              if (!mounted || !_conversations.containsKey(id)) return;
+              setState(() {
+                _previewErrors.remove(id);
+                if (messages.docs.isEmpty) {
+                  _latest.remove(id);
+                } else {
+                  _latest[id] = messages.docs.first;
+                }
+              });
+            },
+            onError: (Object error) {
+              if (mounted && _conversations.containsKey(id)) setState(() => _previewErrors.add(id));
+            },
+          );
     }
     for (final uid in peerIds) {
-      if (service.otherParticipant(next[uid]!) == null ||
-          _profileSubscriptions.containsKey(uid))
+      if (service.otherParticipant(next[uid]!) == null || _profileSubscriptions.containsKey(uid))
         continue;
       _profileSubscriptions[uid] = service
           .profile(uid, service.otherParticipant(next[uid]!)!)
           .listen(
             (profile) {
-          if (!mounted || !_profileSubscriptions.containsKey(uid)) return;
-          setState(() => _profiles[uid] = profile.data() ?? {});
-        },
-        onError: (Object error) {
-          // Missing or private user documents use a generic user name and icon.
-          if (mounted && _profileSubscriptions.containsKey(uid))
-            setState(() => _profiles.remove(uid));
-        },
-      );
+              if (!mounted || !_profileSubscriptions.containsKey(uid)) return;
+              setState(() => _profiles[uid] = profile.data() ?? {});
+            },
+            onError: (Object error) {
+              // Missing or private user documents use a generic user name and icon.
+              if (mounted && _profileSubscriptions.containsKey(uid))
+                setState(() => _profiles.remove(uid));
+            },
+          );
     }
   }
 
@@ -286,8 +274,7 @@ class _ChatInboxState extends State<ChatInbox> {
           rows.add(doc);
       }
     }
-    int time(ChatDoc doc) =>
-        ChatInboxPreferences.timestampMicros(doc.data()['createdAt']);
+    int time(ChatDoc doc) => ChatInboxPreferences.timestampMicros(doc.data()['createdAt']);
     return rows..sort((a, b) => time(b).compareTo(time(a)));
   }
 
@@ -317,20 +304,12 @@ class _ChatInboxState extends State<ChatInbox> {
       onTap: () => _openChat(id),
       onLongPress: other == null
           ? null
-          : () => startLoopCall(
-        context,
-        id,
-        other,
-        _name(peer),
-        d['video'] == true,
-      ),
+          : () => startLoopCall(context, id, other, _name(peer), d['video'] == true),
     );
   }
 
   int _sortTime(String id) {
-    final last = ChatInboxPreferences.timestampMicros(
-      _latest[id]?.data()['createdAt'],
-    );
+    final last = ChatInboxPreferences.timestampMicros(_latest[id]?.data()['createdAt']);
     return last == 0
         ? ChatInboxPreferences.timestampMicros(_conversations[id]?['createdAt'])
         : last;
@@ -339,15 +318,13 @@ class _ChatInboxState extends State<ChatInbox> {
   List<String> _visibleChats() {
     final query = _query.trim().toLowerCase();
     final ids = _conversations.keys.where((id) {
-      if (_activity?.visible(id, _latest[id]?.data()['createdAt']) != true)
-        return false;
+      if (_activity?.visible(id, _latest[id]?.data()['createdAt']) != true) return false;
       final archived = _preferences?.isArchived(id) ?? false;
       if (_filter == _InboxFilter.archived ? !archived : archived) return false;
       if (_filter == _InboxFilter.unread && !_unread(id)) return false;
       if (query.isEmpty) return true;
       final name = _name(_peer(id)).toLowerCase();
-      final message =
-          _latest[id]?.data()['text']?.toString().toLowerCase() ?? '';
+      final message = _latest[id]?.data()['text']?.toString().toLowerCase() ?? '';
       return name.contains(query) || message.contains(query);
     }).toList();
     ids.sort((a, b) {
@@ -364,11 +341,8 @@ class _ChatInboxState extends State<ChatInbox> {
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(date.year, date.month, date.day);
     if (day == today)
-      return MaterialLocalizations.of(
-        context,
-      ).formatTimeOfDay(TimeOfDay.fromDateTime(date));
-    if (day == DateTime(today.year, today.month, today.day - 1))
-      return 'Yesterday';
+      return MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(date));
+    if (day == DateTime(today.year, today.month, today.day - 1)) return 'Yesterday';
     return MaterialLocalizations.of(context).formatShortDate(date);
   }
 
@@ -407,7 +381,7 @@ class _ChatInboxState extends State<ChatInbox> {
         context,
         title: 'Delete chat for me?',
         detail:
-        'This clears your messages and call history with ${_name(_peer(id))} for this listing. The other person keeps their copy. New messages will bring the chat back.',
+            'This clears your messages and call history with ${_name(_peer(id))} for this listing. The other person keeps their copy. New messages will bring the chat back.',
         action: 'Delete for me',
       );
       if (!ok || !mounted || !_conversations.containsKey(id)) return;
@@ -416,8 +390,7 @@ class _ChatInboxState extends State<ChatInbox> {
         try {
           await _preferences!.setArchived(id, false);
         } catch (_) {
-          if (mounted)
-            _notice('Chat cleared. Unable to reset its local archive setting.');
+          if (mounted) _notice('Chat cleared. Unable to reset its local archive setting.');
         }
       }
     } catch (_) {
@@ -427,9 +400,8 @@ class _ChatInboxState extends State<ChatInbox> {
     }
   }
 
-  void _notice(String message) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(message)));
+  void _notice(String message) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
   // Concept C: separate light surfaces, with no large blue header.
   Widget _titleBar(int count) {
@@ -447,17 +419,10 @@ class _ChatInboxState extends State<ChatInbox> {
           stops: [0.0, 0.45, 1.0],
         ),
 
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.7),
-          width: 1.2,
-        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.7), width: 1.2),
 
         boxShadow: const [
-          BoxShadow(
-            color: Color(0x504A9EFF),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
+          BoxShadow(color: Color(0x504A9EFF), blurRadius: 10, offset: Offset(0, 4)),
         ],
       ),
       child: Row(
@@ -465,11 +430,7 @@ class _ChatInboxState extends State<ChatInbox> {
           Expanded(
             child: Text(
               'Messages',
-              style: _font(
-                23,
-                weight: FontWeight.w700,
-                color: Colors.white,
-              ).copyWith(height: 1.15),
+              style: _font(23, weight: FontWeight.w700, color: Colors.white).copyWith(height: 1.15),
               maxLines: 1,
               overflow: TextOverflow.clip,
             ),
@@ -485,11 +446,7 @@ class _ChatInboxState extends State<ChatInbox> {
               ),
               child: Text(
                 '$count ${count == 1 ? 'chat' : 'chats'}',
-                style: _font(
-                  12,
-                  color: const Color(0xFF405E91),
-                  weight: FontWeight.w600,
-                ),
+                style: _font(12, color: const Color(0xFF405E91), weight: FontWeight.w600),
               ),
             ),
           ],
@@ -504,7 +461,7 @@ class _ChatInboxState extends State<ChatInbox> {
     child: TextField(
       controller: _searchController,
       onChanged: (value) => setState(() => _query = value),
-      onSubmitted: (_) => FocusScope.of(context).unfocus(),
+      onSubmitted: LoopTouch.value(Cue.primary, (_) => FocusScope.of(context).unfocus()),
       textInputAction: TextInputAction.search,
       cursorColor: _blue,
       style: _font(14),
@@ -513,20 +470,18 @@ class _ChatInboxState extends State<ChatInbox> {
         hintText: 'Search conversations',
         hintStyle: _font(14, color: _muted),
         prefixIcon: const Icon(Icons.search_rounded, color: _muted, size: 23),
-        prefixIconConstraints: const BoxConstraints(
-          minWidth: 45,
-          minHeight: 40,
-        ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 45, minHeight: 40),
         suffixIcon: _query.isEmpty
             ? null
             : IconButton(
-          tooltip: 'Clear search',
-          icon: const Icon(Icons.close_rounded, color: _muted, size: 20),
-          onPressed: () {
-            _searchController.clear();
-            setState(() => _query = '');
-          },
-        ),
+                tooltip: 'Clear search',
+                icon: const Icon(Icons.close_rounded, color: _muted, size: 20),
+                enableFeedback: false,
+                onPressed: LoopTouch.bind(Cue.tap, () {
+                  _searchController.clear();
+                  setState(() => _query = '');
+                }),
+              ),
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
         border: InputBorder.none,
@@ -540,15 +495,8 @@ class _ChatInboxState extends State<ChatInbox> {
   );
 
   Widget _header(int count) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      _horizontalPadding + 4,
-      4,
-      _horizontalPadding + 4,
-      0,
-    ),
-    child: Column(
-      children: [_titleBar(count), const SizedBox(height: 13), _searchBar()],
-    ),
+    padding: const EdgeInsets.fromLTRB(_horizontalPadding + 4, 4, _horizontalPadding + 4, 0),
+    child: Column(children: [_titleBar(count), const SizedBox(height: 13), _searchBar()]),
   );
 
   Widget _filterBar() => SizedBox(
@@ -556,25 +504,13 @@ class _ChatInboxState extends State<ChatInbox> {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _filterButton(
-          _InboxFilter.all,
-          'All',
-          Icons.chat_bubble_outline_rounded,
-        ),
+        _filterButton(_InboxFilter.all, 'All', Icons.chat_bubble_outline_rounded),
         const SizedBox(width: 6),
-        _filterButton(
-          _InboxFilter.unread,
-          'Unread',
-          Icons.mark_chat_unread_outlined,
-        ),
+        _filterButton(_InboxFilter.unread, 'Unread', Icons.mark_chat_unread_outlined),
         const SizedBox(width: 6),
         _filterButton(_InboxFilter.calls, 'Calls', Icons.call_outlined),
         const SizedBox(width: 6),
-        _filterButton(
-          _InboxFilter.archived,
-          'Archived',
-          Icons.archive_outlined,
-        ),
+        _filterButton(_InboxFilter.archived, 'Archived', Icons.archive_outlined),
         if (_service != null) ...[
           const SizedBox(width: 6),
           SizedBox.square(
@@ -590,10 +526,8 @@ class _ChatInboxState extends State<ChatInbox> {
     final color = selected ? Colors.white : _navy;
     final showDot =
         filter == _InboxFilter.unread &&
-            _service != null &&
-            _conversations.keys.any(
-                  (id) => !(_preferences?.isArchived(id) ?? false) && _unread(id),
-            );
+        _service != null &&
+        _conversations.keys.any((id) => !(_preferences?.isArchived(id) ?? false) && _unread(id));
     final radius = BorderRadius.circular(_filterHeight / 2);
     return Expanded(
       flex: switch (filter) {
@@ -609,38 +543,28 @@ class _ChatInboxState extends State<ChatInbox> {
           duration: const Duration(milliseconds: 180),
           decoration: selected
               ? BoxDecoration(
-            borderRadius: radius,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF4A9FFF),
-                Color(0xFF176BFA),
-                Color(0xFF143DF4),
-              ],
-              stops: [0, .43, 1],
-            ),
-            border: Border.all(
-              color: const Color(0xDDFFFFFF),
-              width: 1.2,
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x504A9EFF),
-                blurRadius: 8,
-                offset: Offset(0, 4),
-              ),
-            ],
-          )
+                  borderRadius: radius,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF4A9FFF), Color(0xFF176BFA), Color(0xFF143DF4)],
+                    stops: [0, .43, 1],
+                  ),
+                  border: Border.all(color: const Color(0xDDFFFFFF), width: 1.2),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x504A9EFF), blurRadius: 8, offset: Offset(0, 4)),
+                  ],
+                )
               : _frosted(_filterHeight / 2),
           child: Material(
             color: Colors.transparent,
             child: InkWell(
               borderRadius: radius,
-              onTap: () {
+              enableFeedback: false,
+              onTap: LoopTouch.bind(Cue.select, () {
                 _openRow.value = null;
                 setState(() => _filter = filter);
-              },
+              }),
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -655,11 +579,7 @@ class _ChatInboxState extends State<ChatInbox> {
                         ],
                         Text(
                           label,
-                          style: _font(
-                            13,
-                            color: color,
-                            weight: FontWeight.w600,
-                          ),
+                          style: _font(13, color: color, weight: FontWeight.w600),
                         ),
                         if (showDot) ...[
                           const SizedBox(width: 4),
@@ -704,15 +624,8 @@ class _ChatInboxState extends State<ChatInbox> {
         : text.isEmpty
         ? 'Start the conversation'
         : text;
-    final time = _timeLabel(
-      data?['createdAt'] ?? _conversations[id]?['createdAt'],
-    );
-    final status =
-    call ||
-        !mine ||
-        last == null ||
-        text.isEmpty ||
-        _previewErrors.contains(id)
+    final time = _timeLabel(data?['createdAt'] ?? _conversations[id]?['createdAt']);
+    final status = call || !mine || last == null || text.isEmpty || _previewErrors.contains(id)
         ? ChatMessageStatus.none
         : _receipt(last, profile);
     return SwipeChatRow(
@@ -734,11 +647,7 @@ class _ChatInboxState extends State<ChatInbox> {
             messages: compact ? 0 : counts.messages,
             missed: counts.missed,
             callRow: call && counts.missed == 0,
-            redCall:
-            call &&
-                !mine &&
-                counts.missed == 0 &&
-                data?['outcome'] == 'missed',
+            redCall: call && !mine && counts.missed == 0 && data?['outcome'] == 'missed',
             status: compact ? ChatMessageStatus.none : status,
             onTap: () => _openChat(id),
           );
@@ -763,46 +672,104 @@ class _ChatInboxState extends State<ChatInbox> {
     ),
   );
 
-  // Simple AI button: a single gradient surface, no outer ring or orbit.
-  Widget _aiButton() => Tooltip(
-    message: 'LostLoop AI',
-    child: Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => _notice('LostLoop AI assistant is coming soon.'),
-        borderRadius: BorderRadius.circular(_aiSize / 2),
-        child: Ink(
-          width: _aiSize,
-          height: _aiSize,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF143DF4), Color(0xFF007DF8), Color(0xFF00D5EE)],
-              stops: [0, .5, 1],
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x504A9EFF),
-                blurRadius: 14,
-                offset: Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Center(
-            child: Image.asset(
-              _logo,
-              width: 33,
-              height: 29,
+  void _browseListings() {
+    FocusScope.of(context).unfocus();
+    final callback = widget.onBrowseListings;
+    if (callback != null) {
+      callback();
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SearchScreen()));
+  }
+
+  Widget _mailboxEmptyState() => Padding(
+    padding: const EdgeInsets.fromLTRB(22, 6, 22, 18),
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 350),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(
+              'assets/images/messages_mailbox.png',
+              width: 220,
+              height: 200,
               fit: BoxFit.contain,
-              color: Colors.white,
-              colorBlendMode: BlendMode.srcIn,
+              excludeFromSemantics: true,
+              errorBuilder: (_, __, ___) => const SizedBox(
+                width: 254,
+                height: 200,
+                child: Icon(Icons.markunread_mailbox_outlined, size: 76, color: _blue),
+              ),
             ),
-          ),
+            const SizedBox(height: 4),
+            Text(
+              _conversations.isEmpty ? 'No messages yet' : 'No active conversations',
+              textAlign: TextAlign.center,
+              style: _font(
+                20,
+                weight: FontWeight.w700,
+              ).copyWith(fontStyle: FontStyle.italic, height: 1.15),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Connect with someone through a lost or found listing.',
+              textAlign: TextAlign.center,
+              style: _font(12, color: _muted).copyWith(height: 1.4),
+            ),
+            const SizedBox(height: 17),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(32),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x4564A9F5), blurRadius: 12, offset: Offset(0, 6)),
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
+                clipBehavior: Clip.antiAlias,
+                child: Ink(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF143DF4), Color(0xFF007DF8), Color(0xFF13C6ED)],
+                    ),
+                    borderRadius: BorderRadius.circular(32),
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: InkWell(
+                    enableFeedback: false,
+                    onTap: LoopTouch.bind(Cue.nav, _browseListings),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              'Start a Conversation',
+                              textAlign: TextAlign.center,
+                              style: _font(13, color: Colors.white, weight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     ),
+  );
+
+  Widget _aiButton() => LostLoopAiButton(
+    size: _aiSize,
+    onPressed: () => _notice('LostLoop AI assistant is coming soon.'),
   );
 
   @override
@@ -821,23 +788,19 @@ class _ChatInboxState extends State<ChatInbox> {
       appBar: AppbarWidget(
         onProfilePressed: widget.onOpenProfile,
         onNotificationPressed:
-        widget.onOpenNotifications ??
-                () => _notice('Notifications will be available later.'),
+            widget.onOpenNotifications ?? () => _notice('Notifications will be available later.'),
       ),
       body: Stack(
         fit: StackFit.expand,
         children: [
           NotificationListener<ScrollStartNotification>(
             onNotification: (n) {
-              if (n.metrics.axis == Axis.vertical && _openRow.value != null)
-                _openRow.value = null;
+              if (n.metrics.axis == Axis.vertical && _openRow.value != null) _openRow.value = null;
               return false;
             },
             child: CustomScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              physics: const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics(),
-              ),
+              physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
               slivers: [
                 SliverToBoxAdapter(child: _header(rowCount)),
                 SliverToBoxAdapter(
@@ -849,9 +812,7 @@ class _ChatInboxState extends State<ChatInbox> {
                 if (_localError)
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: _horizontalPadding,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: _horizontalPadding),
                       child: Row(
                         children: [
                           Expanded(
@@ -861,7 +822,8 @@ class _ChatInboxState extends State<ChatInbox> {
                             ),
                           ),
                           TextButton(
-                            onPressed: _loadPreferences,
+                            style: const ButtonStyle(enableFeedback: false),
+                            onPressed: LoopTouch.bind(Cue.tap, _loadPreferences),
                             child: const Text('Retry'),
                           ),
                         ],
@@ -869,51 +831,48 @@ class _ChatInboxState extends State<ChatInbox> {
                     ),
                   ),
                 if (_service == null)
-                  SliverToBoxAdapter(
-                    child: _emptyState('Sign in to view your conversations.'),
-                  )
+                  SliverToBoxAdapter(child: _emptyState('Sign in to view your conversations.'))
                 else if (_failed)
                   SliverToBoxAdapter(
                     child: Column(
                       children: [
                         _emptyState('Unable to load conversations.'),
                         TextButton(
-                          onPressed: () {
+                          style: const ButtonStyle(enableFeedback: false),
+                          onPressed: LoopTouch.bind(Cue.tap, () {
                             setState(() {
                               _failed = false;
                               _loading = true;
                             });
                             _listenInbox();
-                          },
+                          }),
                           child: const Text('Retry'),
                         ),
                       ],
                     ),
                   )
                 else if (_activity?.clearsFailed == true)
-                    SliverToBoxAdapter(
-                      child: Center(
-                        child: TextButton(
-                          onPressed: () {
-                            _activity!.loadClears();
-                            setState(() {});
-                          },
-                          child: const Text(
-                            'Unable to load chat settings. Retry',
-                          ),
-                        ),
+                  SliverToBoxAdapter(
+                    child: Center(
+                      child: TextButton(
+                        style: const ButtonStyle(enableFeedback: false),
+                        onPressed: LoopTouch.bind(Cue.tap, () {
+                          _activity!.loadClears();
+                          setState(() {});
+                        }),
+                        child: const Text('Unable to load chat settings. Retry'),
                       ),
-                    )
-                  else if (_loading || _activity?.clearsReady != true)
-                      const SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.all(25),
-                          child: CustomLoader(size: 80),
-                        ),
-                      )
-                    else if (rowCount == 0)
-                        SliverToBoxAdapter(
-                          child: _emptyState(
+                    ),
+                  )
+                else if (_loading || _activity?.clearsReady != true)
+                  const SliverToBoxAdapter(
+                    child: Padding(padding: EdgeInsets.all(25), child: CustomLoader(size: 80)),
+                  )
+                else if (rowCount == 0)
+                  SliverToBoxAdapter(
+                    child: _query.trim().isEmpty && _filter == _InboxFilter.all && !_localError
+                        ? _mailboxEmptyState()
+                        : _emptyState(
                             _query.isNotEmpty
                                 ? 'No matching conversations.'
                                 : calls
@@ -924,38 +883,31 @@ class _ChatInboxState extends State<ChatInbox> {
                                 ? 'No unread conversations.'
                                 : 'Contact a listing owner to start a conversation.',
                           ),
-                        )
-                      else
-                        SliverPadding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: _chatCardMargin,
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: _chatCardMargin),
+                    // Each conversation has its own frosted card and a small gap.
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) => Padding(
+                          key: ValueKey(calls ? rows[index].id : ids[index]),
+                          padding: EdgeInsets.only(
+                            bottom: index == rowCount - 1 ? 0 : _chatCardGap,
                           ),
-                          // Each conversation has its own frosted card and a small gap.
-                          sliver: SliverList(
-                            delegate: SliverChildBuilderDelegate(
-                                  (context, index) => Padding(
-                                key: ValueKey(calls ? rows[index].id : ids[index]),
-                                padding: EdgeInsets.only(
-                                  bottom: index == rowCount - 1 ? 0 : _chatCardGap,
-                                ),
-                                child: calls
-                                    ? _callCard(rows[index])
-                                    : _conversationTile(ids[index]),
-                              ),
-                              childCount: rowCount,
-                            ),
-                          ),
+                          child: calls ? _callCard(rows[index]) : _conversationTile(ids[index]),
                         ),
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: keyboard ? 24 : clearance + _aiSize + 30,
+                        childCount: rowCount,
+                      ),
+                    ),
                   ),
+                SliverToBoxAdapter(
+                  child: SizedBox(height: keyboard ? 24 : clearance + _aiSize + 30),
                 ),
               ],
             ),
           ),
-          if (!keyboard)
-            Positioned(right: 23, bottom: clearance + 14, child: _aiButton()),
+          if (!keyboard) Positioned(right: 23, bottom: clearance + 14, child: _aiButton()),
         ],
       ),
     );
@@ -1023,20 +975,20 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
         .watchAccess(peer)
         .listen(
           (a) {
-        if (!mounted) return;
-        setState(() {
-          _access = a;
-          _accessFailed = false;
-        });
-      },
-      onError: (Object e) {
-        if (mounted)
-          setState(() {
-            _access = null;
-            _accessFailed = true;
-          });
-      },
-    );
+            if (!mounted) return;
+            setState(() {
+              _access = a;
+              _accessFailed = false;
+            });
+          },
+          onError: (Object e) {
+            if (mounted)
+              setState(() {
+                _access = null;
+                _accessFailed = true;
+              });
+          },
+        );
   }
 
   void _block(String name) {
@@ -1055,14 +1007,12 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
   Widget _restricted(String name) {
     if (_accessFailed)
       return TextButton(
-        onPressed: _watchAccess,
+        style: const ButtonStyle(enableFeedback: false),
+        onPressed: LoopTouch.bind(Cue.tap, _watchAccess),
         child: const Text('Cannot verify chat access. Retry'),
       );
     if (_access == null)
-      return const Padding(
-        padding: EdgeInsets.all(15),
-        child: LinearProgressIndicator(),
-      );
+      return const Padding(padding: EdgeInsets.all(15), child: LinearProgressIndicator());
     final mine = _access!.mine;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 12, 14),
@@ -1073,15 +1023,14 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              mine
-                  ? 'You blocked this user.'
-                  : 'Messaging and calls are unavailable.',
+              mine ? 'You blocked this user.' : 'Messaging and calls are unavailable.',
               style: _font(14),
             ),
           ),
           if (mine)
             TextButton(
-              onPressed: () => _block(name),
+              style: const ButtonStyle(enableFeedback: false),
+              onPressed: LoopTouch.bind(Cue.tap, () => _block(name)),
               child: const Text('Unblock'),
             ),
         ],
@@ -1093,9 +1042,7 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
   int _scheduledRead = 0;
   Stream<QuerySnapshot<Map<String, dynamic>>>? stream;
   Stream<DocumentSnapshot<Map<String, dynamic>>>? _profileStream;
-  late final ChatInboxPreferences _prefs = ChatInboxPreferences.forUser(
-    widget.service.uid,
-  );
+  late final ChatInboxPreferences _prefs = ChatInboxPreferences.forUser(widget.service.uid);
 
   @override
   void initState() {
@@ -1111,8 +1058,7 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
     if (_initializing) return;
     _initializing = true;
     try {
-      final value =
-          widget.conversationId ?? await widget.service.open(widget.listing!);
+      final value = widget.conversationId ?? await widget.service.open(widget.listing!);
       if (!mounted) return;
       final other = widget.otherUserId ?? widget.listing?.ownerId;
       if (other != null) _profileStream = widget.service.profile(value, other);
@@ -1122,20 +1068,20 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
           .clearedThrough(value)
           .listen(
             (cut) {
-          if (!mounted) return;
-          setState(() {
-            id = value;
-            _after = cut;
-            _visibleMessages = [];
-            limit = 50;
-            stream = widget.service.messages(value, limit, after: cut);
-            error = null;
-          });
-        },
-        onError: (Object e) {
-          if (mounted) setState(() => error = e);
-        },
-      );
+              if (!mounted) return;
+              setState(() {
+                id = value;
+                _after = cut;
+                _visibleMessages = [];
+                limit = 50;
+                stream = widget.service.messages(value, limit, after: cut);
+                error = null;
+              });
+            },
+            onError: (Object e) {
+              if (mounted) setState(() => error = e);
+            },
+          );
     } catch (e) {
       if (mounted) setState(() => error = e);
     } finally {
@@ -1147,12 +1093,9 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
     if (mounted) _markVisibleRead(_visibleMessages);
   }
 
-  bool get _atNewest =>
-      !_messageScroll.hasClients || _messageScroll.position.pixels <= 24;
+  bool get _atNewest => !_messageScroll.hasClients || _messageScroll.position.pixels <= 24;
 
-  void _markVisibleRead(
-      List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
-      ) {
+  void _markVisibleRead(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
     if (_access?.allowed != true ||
         id == null ||
         docs.isEmpty ||
@@ -1160,9 +1103,7 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
         ModalRoute.of(context)?.isCurrent != true ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
       return;
-    final time = ChatInboxPreferences.timestampMicros(
-      docs.first.data()['createdAt'],
-    );
+    final time = ChatInboxPreferences.timestampMicros(docs.first.data()['createdAt']);
     if (time <= 0) return;
     if (time <= _scheduledRead) return;
     _scheduledRead = time;
@@ -1204,9 +1145,7 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(
-      BuildContext context,
-      ) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+  Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
     stream: _profileStream,
     builder: (context, snap) {
       final profile = snap.data?.data();
@@ -1223,20 +1162,15 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
           titleSpacing: 0,
           leading: Center(
             child: Material(
-              shape: const CircleBorder(
-                side: BorderSide(color: Colors.white, width: 1.4),
-              ),
+              shape: const CircleBorder(side: BorderSide(color: Colors.white, width: 1.4)),
               elevation: 2,
               shadowColor: const Color(0x50143DF4),
               color: const Color(0xffF9FCFF),
               child: IconButton(
                 tooltip: 'Back',
-                onPressed: () => Navigator.maybePop(context),
-                icon: const Icon(
-                  Icons.arrow_back_ios_new_rounded,
-                  size: 21,
-                  color: _navy,
-                ),
+                enableFeedback: false,
+                onPressed: LoopTouch.bind(Cue.nav, () => Navigator.maybePop(context)),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 21, color: _navy),
               ),
             ),
           ),
@@ -1268,11 +1202,12 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
                     enabled: id != null && other != null,
                     tooltip: 'Call options',
                     position: PopupMenuPosition.under,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(19),
-                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
                     color: Colors.white,
+                    enableFeedback: false,
+                    onOpened: () => LoopTouch.play(Cue.tap),
                     onSelected: (video) {
+                      LoopTouch.play(Cue.call);
                       FocusScope.of(context).unfocus();
                       startLoopCall(context, id!, other!, name, video);
                     },
@@ -1283,16 +1218,11 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
                           child: Row(
                             children: [
                               Icon(
-                                video
-                                    ? Icons.videocam_outlined
-                                    : Icons.call_outlined,
+                                video ? Icons.videocam_outlined : Icons.call_outlined,
                                 color: _blue,
                               ),
                               const SizedBox(width: 12),
-                              Text(
-                                video ? 'Video call' : 'Voice call',
-                                style: _font(15),
-                              ),
+                              Text(video ? 'Video call' : 'Voice call', style: _font(15)),
                             ],
                           ),
                         ),
@@ -1302,11 +1232,7 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
                       child: Row(
                         children: [
                           Icon(Icons.call_outlined, color: _blue, size: 24),
-                          Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 19,
-                            color: _blue,
-                          ),
+                          Icon(Icons.keyboard_arrow_down_rounded, size: 19, color: _blue),
                         ],
                       ),
                     ),
@@ -1319,29 +1245,25 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
                 icon: const Icon(Icons.more_vert_rounded, color: _navy),
                 position: PopupMenuPosition.under,
                 color: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                onSelected: (_) => _block(name),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                enableFeedback: false,
+                onOpened: () => LoopTouch.play(Cue.tap),
+                onSelected: (_) {
+                  LoopTouch.play(Cue.danger);
+                  _block(name);
+                },
                 itemBuilder: (_) => [
                   PopupMenuItem(
                     value: 'block',
                     child: Row(
                       children: [
                         Icon(
-                          _access!.mine
-                              ? Icons.lock_open_rounded
-                              : Icons.block_rounded,
-                          color: _access!.mine
-                              ? _blue
-                              : const Color(0xffda2449),
+                          _access!.mine ? Icons.lock_open_rounded : Icons.block_rounded,
+                          color: _access!.mine ? _blue : const Color(0xffda2449),
                           size: 20,
                         ),
                         const SizedBox(width: 10),
-                        Text(
-                          _access!.mine ? 'Unblock user' : 'Block user',
-                          style: _font(15),
-                        ),
+                        Text(_access!.mine ? 'Unblock user' : 'Block user', style: _font(15)),
                       ],
                     ),
                   ),
@@ -1352,156 +1274,139 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
         body: SafeArea(
           child: error != null && _access?.allowed == false && id == null
               ? Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                _access!.mine
-                    ? 'Unblock this account in Messages → Settings → Blocked users first.'
-                    : 'Messaging and calls are unavailable.',
-                textAlign: TextAlign.center,
-                style: _font(15),
-              ),
-            ),
-          )
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      _access!.mine
+                          ? 'Unblock this account in Messages → Settings → Blocked users first.'
+                          : 'Messaging and calls are unavailable.',
+                      textAlign: TextAlign.center,
+                      style: _font(15),
+                    ),
+                  ),
+                )
               : error != null
               ? Center(
-            child: TextButton(
-              onPressed: () {
-                setState(() => error = null);
-                initialize();
-              },
-              child: const Text('Unable to open chat. Retry'),
-            ),
-          )
+                  child: TextButton(
+                    style: const ButtonStyle(enableFeedback: false),
+                    onPressed: LoopTouch.bind(Cue.tap, () {
+                      setState(() => error = null);
+                      initialize();
+                    }),
+                    child: const Text('Unable to open chat. Retry'),
+                  ),
+                )
               : id == null
               ? const Center(child: CustomLoader(size: 100))
               : Column(
-            children: [
-              Expanded(
-                child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                  key: ValueKey(_after),
-                  stream: stream,
-                  builder: (context, snapshot) {
-                    if (snapshot.hasError)
-                      return Center(
-                        child: TextButton(
-                          onPressed: () => setState(
-                                () => stream = widget.service.messages(
-                              id!,
-                              limit,
-                              after: _after,
-                            ),
-                          ),
-                          child: const Text(
-                            'Unable to load messages. Retry',
-                          ),
-                        ),
-                      );
-                    if (!snapshot.hasData)
-                      return const Center(child: CustomLoader(size: 80));
-                    final docs = snapshot.data!.docs;
-                    _visibleMessages = docs;
-                    if (docs.isEmpty)
-                      return Center(
-                        child: Text(
-                          'Start the conversation',
-                          style: _font(15, color: _muted),
-                        ),
-                      );
-                    if (_access?.allowed == true &&
-                        receivedId != docs.first.id &&
-                        docs.first.data()['createdAt'] is Timestamp) {
-                      receivedId = docs.first.id;
-                      _received(widget.service, id!, docs.first);
-                    }
-                    _markVisibleRead(docs);
-                    return ListView.builder(
-                      keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                      controller: _messageScroll,
-                      reverse: true,
-                      padding: const EdgeInsets.all(14),
-                      itemCount:
-                      docs.length + (docs.length == limit ? 1 : 0),
-                      itemBuilder: (context, i) {
-                        if (i == docs.length)
-                          return TextButton(
-                            onPressed: () => setState(() {
-                              limit += 50;
-                              stream = widget.service.messages(
-                                id!,
-                                limit,
-                                after: _after,
-                              );
-                            }),
-                            child: const Text('Load older messages'),
-                          );
-                        final doc = docs[i];
-                        final mine =
-                            doc.data()['senderId'] == widget.service.uid;
-                        final stamp = doc.data()['createdAt'];
-                        final previous = i + 1 < docs.length
-                            ? docs[i + 1].data()['createdAt']
-                            : null;
-                        final date = stamp is Timestamp
-                            ? stamp.toDate().toLocal()
-                            : null;
-                        final showDay =
-                            date != null &&
-                                (previous is! Timestamp ||
-                                    !DateUtils.isSameDay(
-                                      previous.toDate().toLocal(),
-                                      date,
-                                    ));
-                        return Column(
-                          key: ValueKey(doc.id),
-                          children: [
-                            if (showDay)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
+                  children: [
+                    Expanded(
+                      child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                        key: ValueKey(_after),
+                        stream: stream,
+                        builder: (context, snapshot) {
+                          if (snapshot.hasError)
+                            return Center(
+                              child: TextButton(
+                                style: const ButtonStyle(enableFeedback: false),
+                                onPressed: LoopTouch.bind(
+                                  Cue.tap,
+                                  () => setState(
+                                    () =>
+                                        stream = widget.service.messages(id!, limit, after: _after),
+                                  ),
                                 ),
-                                child: Text(
-                                  DateUtils.isSameDay(
-                                    date,
-                                    DateTime.now(),
-                                  )
-                                      ? 'Today'
-                                      : MaterialLocalizations.of(
-                                    context,
-                                  ).formatMediumDate(date),
-                                  style: _font(12, color: _muted),
-                                ),
+                                child: const Text('Unable to load messages. Retry'),
                               ),
-                            MessageBubble(
-                              service: widget.service,
-                              doc: doc,
-                              mine: mine,
-                              status: mine
-                                  ? _receipt(doc, profile)
-                                  : ChatMessageStatus.none,
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                  },
+                            );
+                          if (!snapshot.hasData) return const Center(child: CustomLoader(size: 80));
+                          final docs = snapshot.data!.docs;
+                          _visibleMessages = docs;
+                          if (docs.isEmpty)
+                            return Center(
+                              child: Text(
+                                'Start the conversation',
+                                style: _font(15, color: _muted),
+                              ),
+                            );
+                          if (_access?.allowed == true &&
+                              receivedId != docs.first.id &&
+                              docs.first.data()['createdAt'] is Timestamp) {
+                            receivedId = docs.first.id;
+                            _received(widget.service, id!, docs.first);
+                          }
+                          _markVisibleRead(docs);
+                          return ListView.builder(
+                            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                            controller: _messageScroll,
+                            reverse: true,
+                            padding: const EdgeInsets.all(14),
+                            itemCount: docs.length + (docs.length == limit ? 1 : 0),
+                            itemBuilder: (context, i) {
+                              if (i == docs.length)
+                                return TextButton(
+                                  style: const ButtonStyle(enableFeedback: false),
+                                  onPressed: LoopTouch.bind(
+                                    Cue.tap,
+                                    () => setState(() {
+                                      limit += 50;
+                                      stream = widget.service.messages(id!, limit, after: _after);
+                                    }),
+                                  ),
+                                  child: const Text('Load older messages'),
+                                );
+                              final doc = docs[i];
+                              final mine = doc.data()['senderId'] == widget.service.uid;
+                              final stamp = doc.data()['createdAt'];
+                              final previous = i + 1 < docs.length
+                                  ? docs[i + 1].data()['createdAt']
+                                  : null;
+                              final date = stamp is Timestamp ? stamp.toDate().toLocal() : null;
+                              final showDay =
+                                  date != null &&
+                                  (previous is! Timestamp ||
+                                      !DateUtils.isSameDay(previous.toDate().toLocal(), date));
+                              return Column(
+                                key: ValueKey(doc.id),
+                                children: [
+                                  if (showDay)
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 12),
+                                      child: Text(
+                                        DateUtils.isSameDay(date, DateTime.now())
+                                            ? 'Today'
+                                            : MaterialLocalizations.of(
+                                                context,
+                                              ).formatMediumDate(date),
+                                        style: _font(12, color: _muted),
+                                      ),
+                                    ),
+                                  MessageBubble(
+                                    service: widget.service,
+                                    doc: doc,
+                                    mine: mine,
+                                    status: mine ? _receipt(doc, profile) : ChatMessageStatus.none,
+                                  ),
+                                ],
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                    if (_access?.allowed != true)
+                      _restricted(name)
+                    else
+                      ChatComposer(
+                        service: widget.service,
+                        chat: id!,
+                        controller: controller,
+                        onSent: () {
+                          if (_messageScroll.hasClients) _messageScroll.jumpTo(0);
+                        },
+                      ),
+                  ],
                 ),
-              ),
-              if (_access?.allowed != true)
-                _restricted(name)
-              else
-                ChatComposer(
-                  service: widget.service,
-                  chat: id!,
-                  controller: controller,
-                  onSent: () {
-                    if (_messageScroll.hasClients)
-                      _messageScroll.jumpTo(0);
-                  },
-                ),
-            ],
-          ),
         ),
       );
     },

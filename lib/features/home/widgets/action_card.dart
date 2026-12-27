@@ -1,3 +1,4 @@
+import 'package:semes_project/shared/loop_touch.dart';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -21,18 +22,16 @@ class ActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: LoopTouch.bind(Cue.select, onTap),
       behavior: HitTestBehavior.opaque,
 
       child: Column(
         mainAxisSize: MainAxisSize.min,
 
         children: [
-
           // ==================================
           // OUTER SOFT CIRCULAR RING
           // ==================================
-
           Container(
             width: 66,
             height: 66,
@@ -53,21 +52,12 @@ class ActionCard extends StatelessWidget {
                   Color(0xFFB7CEF5),
                 ],
 
-                stops: [
-                  0.0,
-                  0.35,
-                  0.70,
-                  1.0,
-                ],
+                stops: [0.0, 0.35, 0.70, 1.0],
               ),
 
-              border: Border.all(
-                color: const Color(0xDFFFFFFF),
-                width: 1,
-              ),
+              border: Border.all(color: const Color(0xDFFFFFFF), width: 1),
 
               boxShadow: const [
-
                 // Main soft blue depth
                 BoxShadow(
                   color: Color(0x6082A9E8),
@@ -77,32 +67,22 @@ class ActionCard extends StatelessWidget {
                 ),
 
                 // Upper white highlight
-                BoxShadow(
-                  color: Color(0xB0FFFFFF),
-                  blurRadius: 6,
-                  offset: Offset(-2, -2),
-                ),
+                BoxShadow(color: Color(0xB0FFFFFF), blurRadius: 6, offset: Offset(-2, -2)),
 
                 // Subtle ambient shadow
-                BoxShadow(
-                  color: Color(0x2082A9E8),
-                  blurRadius: 12,
-                  offset: Offset(0, 2),
-                ),
+                BoxShadow(color: Color(0x2082A9E8), blurRadius: 12, offset: Offset(0, 2)),
               ],
             ),
 
             // ==================================
             // INNER GLOSSY BLUE CIRCLE
             // ==================================
-
             child: Container(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
 
                 // Same gradient as bottom navigation
                 // and search button
-
                 gradient: const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
@@ -114,26 +94,13 @@ class ActionCard extends StatelessWidget {
                     Color(0xFF2380F9),
                   ],
 
-                  stops: [
-                    0.0,
-                    0.30,
-                    0.70,
-                    1.0,
-                  ],
+                  stops: [0.0, 0.30, 0.70, 1.0],
                 ),
 
-                border: Border.all(
-                  color: const Color(0xFF83C4FF),
-                  width: 1.2,
-                ),
+                border: Border.all(color: const Color(0xFF83C4FF), width: 1.2),
 
                 boxShadow: const [
-
-                  BoxShadow(
-                    color: Color(0x404A9EFF),
-                    blurRadius: 5,
-                    offset: Offset(0, 2),
-                  ),
+                  BoxShadow(color: Color(0x404A9EFF), blurRadius: 5, offset: Offset(0, 2)),
                 ],
               ),
 
@@ -141,11 +108,9 @@ class ActionCard extends StatelessWidget {
                 alignment: Alignment.center,
 
                 children: [
-
                   // ============================
                   // SOFT GLOSSY REFLECTION
                   // ============================
-
                   Positioned.fill(
                     child: IgnorePointer(
                       child: DecoratedBox(
@@ -157,13 +122,9 @@ class ActionCard extends StatelessWidget {
                             end: Alignment.center,
 
                             colors: [
-                              Colors.white.withValues(
-                                alpha: 0.20,
-                              ),
+                              Colors.white.withValues(alpha: 0.20),
 
-                              Colors.white.withValues(
-                                alpha: 0.0,
-                              ),
+                              Colors.white.withValues(alpha: 0.0),
                             ],
                           ),
                         ),
@@ -174,10 +135,7 @@ class ActionCard extends StatelessWidget {
                   // ============================
                   // ORIGINAL INNER IMAGE / ICON
                   // ============================
-
-                  Center(
-                    child: _buildInnerIcon(),
-                  ),
+                  Center(child: _buildInnerIcon()),
                 ],
               ),
             ),
@@ -188,7 +146,6 @@ class ActionCard extends StatelessWidget {
           // ==================================
           // CATEGORY LABEL
           // ==================================
-
           Text(
             label,
             maxLines: 1,
@@ -210,14 +167,11 @@ class ActionCard extends StatelessWidget {
   // ==========================================
 
   Widget _buildInnerIcon() {
-
     if (customIcon != null) {
       return customIcon!;
     }
 
-    if (imageAsset != null &&
-        imageAsset!.isNotEmpty) {
-
+    if (imageAsset != null && imageAsset!.isNotEmpty) {
       return Image.asset(
         imageAsset!,
 
@@ -227,19 +181,11 @@ class ActionCard extends StatelessWidget {
         fit: BoxFit.contain,
 
         errorBuilder: (context, error, stackTrace) {
-          return Icon(
-            icon ?? Icons.category_rounded,
-            color: Colors.white,
-            size: 40,
-          );
+          return Icon(icon ?? Icons.category_rounded, color: Colors.white, size: 40);
         },
       );
     }
 
-    return Icon(
-      icon ?? Icons.category_rounded,
-      color: Colors.white,
-      size: 40,
-    );
+    return Icon(icon ?? Icons.category_rounded, color: Colors.white, size: 40);
   }
 }

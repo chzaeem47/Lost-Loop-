@@ -1,3 +1,4 @@
+import 'package:semes_project/shared/loop_touch.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'dart:math' as math;
 
@@ -24,23 +25,23 @@ Future<bool> confirmChatAction(
         backgroundColor: const Color(0xfff7fbff),
         title: Text(
           title,
-          style: const TextStyle(
-            color: _ink,
-            fontWeight: FontWeight.w700,
-            fontSize: 20,
-          ),
+          style: const TextStyle(color: _ink, fontWeight: FontWeight.w700, fontSize: 20),
         ),
         content: Text(detail),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
+            style: const ButtonStyle(enableFeedback: false),
+            onPressed: LoopTouch.bind(Cue.tap, () => Navigator.pop(dialog, false)),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
+            onPressed: LoopTouch.bind(
+              destructive ? Cue.danger : Cue.primary,
+              () => Navigator.pop(dialog, true),
+            ),
             style: FilledButton.styleFrom(
               backgroundColor: destructive ? _red : _blue,
-            ),
+            ).copyWith(enableFeedback: false),
             child: Text(action),
           ),
         ],
@@ -70,16 +71,12 @@ Future<void> changeBlock(
   try {
     await service.setBlocked(peer, chat, block);
     if (bar.mounted)
-      bar.showSnackBar(
-        SnackBar(content: Text(block ? 'User blocked.' : 'User unblocked.')),
-      );
+      bar.showSnackBar(SnackBar(content: Text(block ? 'User blocked.' : 'User unblocked.')));
   } catch (_) {
     if (bar.mounted)
       bar.showSnackBar(
         const SnackBar(
-          content: Text(
-            'Could not change this block. Check your connection and retry.',
-          ),
+          content: Text('Could not change this block. Check your connection and retry.'),
         ),
       );
   }
@@ -91,9 +88,7 @@ class ChatSettingsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: const Color(0xfff8fbff),
-    shape: const CircleBorder(
-      side: BorderSide(color: Colors.white, width: 1.2),
-    ),
+    shape: const CircleBorder(side: BorderSide(color: Colors.white, width: 1.2)),
     elevation: 3,
     shadowColor: const Color(0x50143df4),
     child: PopupMenuButton<String>(
@@ -103,13 +98,13 @@ class ChatSettingsButton extends StatelessWidget {
       position: PopupMenuPosition.under,
       color: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      enableFeedback: false,
+      onOpened: () => LoopTouch.play(Cue.tap),
       onSelected: (_) {
         FocusScope.of(context).unfocus();
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => BlockedUsersScreen(service: service),
-          ),
-        );
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => BlockedUsersScreen(service: service)));
       },
       itemBuilder: (_) => const [
         PopupMenuItem(
@@ -148,10 +143,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
       foregroundColor: _ink,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      title: const Text(
-        'Blocked users',
-        style: TextStyle(fontWeight: FontWeight.w700),
-      ),
+      title: const Text('Blocked users', style: TextStyle(fontWeight: FontWeight.w700)),
     ),
     body: SafeArea(
       child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -160,13 +152,15 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
           if (snap.hasError)
             return Center(
               child: TextButton(
-                onPressed: () =>
-                    setState(() => blocks = widget.service.blockedUsers()),
+                style: const ButtonStyle(enableFeedback: false),
+                onPressed: LoopTouch.bind(
+                  Cue.tap,
+                  () => setState(() => blocks = widget.service.blockedUsers()),
+                ),
                 child: const Text('Unable to load blocked users. Retry'),
               ),
             );
-          if (!snap.hasData)
-            return const Center(child: CircularProgressIndicator(color: _blue));
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: _blue));
           final entries = snap.data!.docs;
           if (entries.isEmpty)
             return const Center(
@@ -177,11 +171,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                   SizedBox(height: 12),
                   Text(
                     'No blocked users',
-                    style: TextStyle(
-                      color: _ink,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(color: _ink, fontSize: 18, fontWeight: FontWeight.w700),
                   ),
                 ],
               ),
@@ -191,8 +181,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
             itemCount: entries.length,
             separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (context, i) {
-              final peer = entries[i].id,
-                  chat = entries[i].data()['chat'] as String;
+              final peer = entries[i].id, chat = entries[i].data()['chat'] as String;
               return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                 key: ValueKey(peer),
                 stream: widget.service.profile(chat, peer),
@@ -207,24 +196,14 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                       border: Border.all(color: Colors.white),
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x1882a9e8),
-                          blurRadius: 10,
-                          offset: Offset(0, 4),
-                        ),
+                        BoxShadow(color: Color(0x1882a9e8), blurRadius: 10, offset: Offset(0, 4)),
                       ],
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       child: Row(
                         children: [
-                          ChatCardAvatar(
-                            size: 44,
-                            url: p?['photoURL']?.toString(),
-                          ),
+                          ChatCardAvatar(size: 44, url: p?['photoURL']?.toString()),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
@@ -232,35 +211,32 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                               children: [
                                 Text(
                                   name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    color: _ink,
-                                  ),
+                                  style: const TextStyle(fontWeight: FontWeight.w700, color: _ink),
                                 ),
                                 Text(
                                   'Account • $suffix',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Color(0xff52617d),
-                                  ),
+                                  style: const TextStyle(fontSize: 12, color: Color(0xff52617d)),
                                 ),
                               ],
                             ),
                           ),
                           const SizedBox(width: 5),
                           TextButton(
-                            onPressed: () => changeBlock(
-                              ctx,
-                              widget.service,
-                              chat: chat,
-                              peer: peer,
-                              name: name,
-                              block: false,
+                            onPressed: LoopTouch.bind(
+                              Cue.tap,
+                              () => changeBlock(
+                                ctx,
+                                widget.service,
+                                chat: chat,
+                                peer: peer,
+                                name: name,
+                                block: false,
+                              ),
                             ),
                             style: TextButton.styleFrom(
                               backgroundColor: const Color(0xffe6efff),
                               foregroundColor: _blue,
-                            ),
+                            ).copyWith(enableFeedback: false),
                             child: const Text('Unblock'),
                           ),
                         ],
@@ -297,8 +273,7 @@ class SwipeChatRow extends StatefulWidget {
   State<SwipeChatRow> createState() => _SwipeChatRowState();
 }
 
-class _SwipeChatRowState extends State<SwipeChatRow>
-    with SingleTickerProviderStateMixin {
+class _SwipeChatRowState extends State<SwipeChatRow> with SingleTickerProviderStateMixin {
   late final AnimationController slide = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 185),
@@ -312,15 +287,11 @@ class _SwipeChatRowState extends State<SwipeChatRow>
 
   void _sync() {
     if (mounted)
-      slide.animateTo(
-        widget.openRow.value == widget.id ? 1 : 0,
-        curve: Curves.easeOutCubic,
-      );
+      slide.animateTo(widget.openRow.value == widget.id ? 1 : 0, curve: Curves.easeOutCubic);
   }
 
   void _settle(bool show) {
-    if (show || widget.openRow.value == widget.id)
-      widget.openRow.value = show ? widget.id : null;
+    if (show || widget.openRow.value == widget.id) widget.openRow.value = show ? widget.id : null;
     _sync();
   }
 
@@ -331,21 +302,17 @@ class _SwipeChatRowState extends State<SwipeChatRow>
     super.dispose();
   }
 
-  Widget _action(
-    String title,
-    IconData icon,
-    Color color,
-    VoidCallback action,
-  ) => Expanded(
+  Widget _action(String title, IconData icon, Color color, VoidCallback action) => Expanded(
     child: Material(
       color: color,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () {
+        enableFeedback: false,
+        onTap: LoopTouch.bind(title == 'Delete' ? Cue.danger : Cue.select, () {
           _settle(false);
           action();
-        },
+        }),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
           child: FittedBox(
@@ -375,8 +342,11 @@ class _SwipeChatRowState extends State<SwipeChatRow>
     final label = widget.archived ? 'Unarchive' : 'Archive';
     return Semantics(
       customSemanticsActions: {
-        CustomSemanticsAction(label: label): widget.onArchive,
-        const CustomSemanticsAction(label: 'Delete for me'): widget.onDelete,
+        CustomSemanticsAction(label: label): LoopTouch.bind(Cue.select, widget.onArchive)!,
+        const CustomSemanticsAction(label: 'Delete for me'): LoopTouch.bind(
+          Cue.danger,
+          widget.onDelete,
+        )!,
       },
       child: LayoutBuilder(
         builder: (context, bounds) {
@@ -384,12 +354,10 @@ class _SwipeChatRowState extends State<SwipeChatRow>
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onHorizontalDragStart: (_) {
-              if (widget.openRow.value != widget.id)
-                widget.openRow.value = null;
+              if (widget.openRow.value != widget.id) widget.openRow.value = null;
               slide.stop();
             },
-            onHorizontalDragUpdate: (d) =>
-                slide.value -= (d.primaryDelta ?? 0) / width,
+            onHorizontalDragUpdate: (d) => slide.value -= (d.primaryDelta ?? 0) / width,
             onHorizontalDragEnd: (d) {
               final speed = d.primaryVelocity ?? 0;
               _settle(speed.abs() > 270 ? speed < 0 : slide.value > .4);
@@ -452,7 +420,7 @@ class _SwipeChatRowState extends State<SwipeChatRow>
                             Positioned.fill(
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
-                                onTap: () => _settle(false),
+                                onTap: LoopTouch.bind(Cue.tap, () => _settle(false)),
                               ),
                             ),
                         ],

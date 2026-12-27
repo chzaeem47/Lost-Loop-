@@ -1,22 +1,20 @@
+import 'package:semes_project/shared/loop_touch.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:record/record.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:audio_waveforms/audio_waveforms.dart' as waveforms;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
-
 import 'chat_audio.dart';
 import 'chat_service.dart';
 import 'custom_chat_card.dart';
 
-const _blue = Color(0xff143df4),
-    _ink = Color(0xff122044),
-    _red = Color(0xffd92545);
+const _blue = Color(0xff143df4), _ink = Color(0xff122044), _red = Color(0xffd92545);
 String _duration(int n) => '${n ~/ 60}:${(n % 60).toString().padLeft(2, '0')}';
 
 class _OnceButton extends StatelessWidget {
@@ -27,7 +25,8 @@ class _OnceButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     constraints: const BoxConstraints.tightFor(width: 40, height: 44),
     tooltip: selected ? 'Disable one-time access' : 'Send once',
-    onPressed: toggle,
+    enableFeedback: false,
+    onPressed: LoopTouch.bind(Cue.select, toggle),
     icon: CustomPaint(
       painter: _OnceRing(selected),
       child: SizedBox.square(
@@ -66,13 +65,7 @@ class _OnceRing extends CustomPainter {
     p.style = PaintingStyle.stroke;
     canvas.drawArc(r, math.pi * .5, math.pi, false, p);
     for (int i = 0; i < 6; i++) {
-      canvas.drawArc(
-        r,
-        -math.pi * .5 + math.pi * (i + .4) / 6,
-        math.pi * .065,
-        false,
-        p,
-      );
+      canvas.drawArc(r, -math.pi * .5 + math.pi * (i + .4) / 6, math.pi * .065, false, p);
     }
   }
 
@@ -96,8 +89,7 @@ class ChatComposer extends StatefulWidget {
   State<ChatComposer> createState() => _ChatComposerState();
 }
 
-class _ChatComposerState extends State<ChatComposer>
-    with WidgetsBindingObserver {
+class _ChatComposerState extends State<ChatComposer> with WidgetsBindingObserver {
   final recorder = AudioRecorder();
   final clock = Stopwatch();
   final levels = <double>[];
@@ -180,9 +172,7 @@ class _ChatComposerState extends State<ChatComposer>
         SnackBar(
           content: Text(text),
           behavior: voice ? SnackBarBehavior.floating : null,
-          margin: voice
-              ? EdgeInsets.fromLTRB(12, 0, 12, (context.size?.height ?? 88) + 8)
-              : null,
+          margin: voice ? EdgeInsets.fromLTRB(12, 0, 12, (context.size?.height ?? 88) + 8) : null,
         ),
       );
   }
@@ -245,23 +235,22 @@ class _ChatComposerState extends State<ChatComposer>
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                secondary: Icon(
-                  Icons.looks_one_outlined,
-                  color: single ? _blue : _ink,
-                ),
+                secondary: Icon(Icons.looks_one_outlined, color: single ? _blue : _ink),
                 title: const Text('View once'),
                 value: single,
-                onChanged: (v) => refresh(() => single = v),
+                onChanged: LoopTouch.value(Cue.select, (v) => refresh(() => single = v)),
               ),
             ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx),
+              style: const ButtonStyle(enableFeedback: false),
+              onPressed: LoopTouch.bind(Cue.tap, () => Navigator.pop(ctx)),
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
+              style: const ButtonStyle(enableFeedback: false),
+              onPressed: LoopTouch.bind(Cue.send, () => Navigator.pop(ctx, true)),
               child: Text(single ? 'Send once' : 'Send'),
             ),
           ],
@@ -287,10 +276,12 @@ class _ChatComposerState extends State<ChatComposer>
           child: Wrap(
             children: [
               for (final emoji
-              in '😀 🙂 😄 😂 🥹 😊 😅 😍 🤔 😕 😢 😮 👍 👎 🙏 👋 🫶 ❤️ 💙 🎉 ✅ 📍 🔑 🎒'
-                  .split(' '))
+                  in '😀 🙂 😄 😂 🥹 😊 😅 😍 🤔 😕 😢 😮 👍 👎 🙏 👋 🫶 ❤️ 💙 🎉 ✅ 📍 🔑 🎒'.split(
+                    ' ',
+                  ))
                 InkWell(
-                  onTap: () => Navigator.pop(c, emoji),
+                  enableFeedback: false,
+                  onTap: LoopTouch.bind(Cue.select, () => Navigator.pop(c, emoji)),
                   child: Padding(
                     padding: const EdgeInsets.all(10),
                     child: Text(emoji, style: const TextStyle(fontSize: 24)),
@@ -334,7 +325,7 @@ class _ChatComposerState extends State<ChatComposer>
     } else if (delta.dy <= -48) {
       // Detach the finger so lifting it cannot pause this locked take.
       setState(() => _contact = null);
-      HapticFeedback.selectionClick();
+      LoopTouch.play(Cue.select);
     }
   }
 
@@ -342,8 +333,7 @@ class _ChatComposerState extends State<ChatComposer>
     final press = _contact;
     if (press == null || press.pointer != event.pointer) return;
     setState(() => _contact = null);
-    if (event is PointerUpEvent &&
-        event.timeStamp - press.timeStamp < _holdTime) {
+    if (event is PointerUpEvent && event.timeStamp - press.timeStamp < _holdTime) {
       return; // A quick tap keeps recording hands-free.
     }
     if (starting) {
@@ -361,7 +351,10 @@ class _ChatComposerState extends State<ChatComposer>
     FocusScope.of(context).unfocus();
     setState(() => starting = true);
     ChatAudio.recording = true;
+    LoopTouch.play(Cue.call);
     try {
+      await LoopTouch.silence();
+      if (!mounted || cancelPending) return;
       await ChatAudio.pause();
       if (!mounted || cancelPending) return;
       if (!await recorder.hasPermission()) {
@@ -370,14 +363,10 @@ class _ChatComposerState extends State<ChatComposer>
       }
       if (!mounted || cancelPending) return;
       final dir = await getTemporaryDirectory();
-      if (!mounted ||
-          cancelPending ||
-          ModalRoute.of(context)?.isCurrent != true) {
+      if (!mounted || cancelPending || ModalRoute.of(context)?.isCurrent != true) {
         return;
       }
-      file = File(
-        '${dir.path}/voice_${DateTime.now().microsecondsSinceEpoch}.m4a',
-      );
+      file = File('${dir.path}/voice_${DateTime.now().microsecondsSinceEpoch}.m4a');
       await recorder.start(
         const RecordConfig(
           encoder: AudioEncoder.aacLc,
@@ -397,9 +386,7 @@ class _ChatComposerState extends State<ChatComposer>
       paused = false;
       finalized = false;
       clock.reset();
-      meter = recorder
-          .onAmplitudeChanged(const Duration(milliseconds: 75))
-          .listen((sample) {
+      meter = recorder.onAmplitudeChanged(const Duration(milliseconds: 75)).listen((sample) {
         if (!mounted || !active || paused || busy) return;
         final level = sample.current.isFinite
             ? ((sample.current + 56) / 52).clamp(0.0, 1.0).toDouble()
@@ -509,10 +496,7 @@ class _ChatComposerState extends State<ChatComposer>
   Future<void> _sendVoice() async {
     if (unavailable || !active || !paused || _tooShort) return;
     final single = once;
-    final seconds = (clock.elapsedMilliseconds / 1000)
-        .round()
-        .clamp(1, 90)
-        .toInt();
+    final seconds = (clock.elapsedMilliseconds / 1000).round().clamp(1, 90).toInt();
     await _run(() async {
       await _finalizeFile();
       if (!mounted) return;
@@ -523,38 +507,30 @@ class _ChatComposerState extends State<ChatComposer>
         return;
       }
       // Keep the file on upload failure so Send can retry without re-recording.
-      await widget.service.sendMedia(
-        widget.chat,
-        bytes,
-        seconds: seconds,
-        once: single,
-      );
+      await widget.service.sendMedia(widget.chat, bytes, seconds: seconds, once: single);
       await _clearDraft();
       if (mounted) widget.onSent();
     }, single: single);
   }
 
-  Widget _circle(
-      IconData icon,
-      String label,
-      VoidCallback? action, {
-        bool primary = false,
-      }) => Material(
-    shape: CircleBorder(
-      side: BorderSide(color: primary ? const Color(0xff619aff) : Colors.white),
-    ),
-    elevation: 2,
-    shadowColor: const Color(0x45143df4),
-    color: primary ? _blue : Colors.white,
-    child: SizedBox.square(
-      dimension: 44,
-      child: IconButton(
-        tooltip: label,
-        onPressed: action,
-        icon: Icon(icon, color: primary ? Colors.white : _ink, size: 24),
-      ),
-    ),
-  );
+  Widget _circle(IconData icon, String label, VoidCallback? action, {bool primary = false}) =>
+      Material(
+        shape: CircleBorder(
+          side: BorderSide(color: primary ? const Color(0xff619aff) : Colors.white),
+        ),
+        elevation: 2,
+        shadowColor: const Color(0x45143df4),
+        color: primary ? _blue : Colors.white,
+        child: SizedBox.square(
+          dimension: 44,
+          child: IconButton(
+            tooltip: label,
+            enableFeedback: false,
+            onPressed: LoopTouch.bind(icon == Icons.send_rounded ? Cue.send : Cue.tap, action),
+            icon: Icon(icon, color: primary ? Colors.white : _ink, size: 24),
+          ),
+        ),
+      );
   bool get _tooShort => !finalized && clock.elapsedMilliseconds < 600;
 
   String get _voiceHint {
@@ -573,11 +549,7 @@ class _ChatComposerState extends State<ChatComposer>
         child: Text(
           _voiceHint,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 12,
-            color: _blue,
-            fontWeight: FontWeight.w600,
-          ),
+          style: const TextStyle(fontSize: 12, color: _blue, fontWeight: FontWeight.w600),
         ),
       ),
       Row(
@@ -586,7 +558,8 @@ class _ChatComposerState extends State<ChatComposer>
             tooltip: 'Delete recording',
             constraints: const BoxConstraints.tightFor(width: 38, height: 44),
             padding: EdgeInsets.zero,
-            onPressed: unavailable ? null : _discard,
+            enableFeedback: false,
+            onPressed: LoopTouch.bind(Cue.danger, unavailable ? null : _discard),
             icon: const Icon(Icons.delete_outline_rounded, color: _red),
           ),
           Icon(paused ? Icons.pause : Icons.circle, size: 10, color: _red),
@@ -607,14 +580,11 @@ class _ChatComposerState extends State<ChatComposer>
               tooltip: 'Resume recording',
               constraints: const BoxConstraints.tightFor(width: 40, height: 44),
               padding: EdgeInsets.zero,
-              onPressed: unavailable ? null : _resume,
+              enableFeedback: false,
+              onPressed: LoopTouch.bind(Cue.call, unavailable ? null : _resume),
               icon: const Icon(Icons.mic_rounded, color: _red, size: 25),
             ),
-          if (paused)
-            _OnceButton(
-              once,
-              unavailable ? null : () => setState(() => once = !once),
-            ),
+          if (paused) _OnceButton(once, unavailable ? null : () => setState(() => once = !once)),
           if (unavailable)
             const SizedBox.square(
               dimension: 44,
@@ -624,24 +594,19 @@ class _ChatComposerState extends State<ChatComposer>
               ),
             )
           else if (!paused)
+            _circle(Icons.pause_rounded, 'Pause recording', _pause, primary: true)
+          else if (!_tooShort)
             _circle(
-              Icons.pause_rounded,
-              'Pause recording',
-              _pause,
+              Icons.send_rounded,
+              once ? 'Send voice message once' : 'Send voice message',
+              _sendVoice,
               primary: true,
             )
-          else if (!_tooShort)
-              _circle(
-                Icons.send_rounded,
-                once ? 'Send voice message once' : 'Send voice message',
-                _sendVoice,
-                primary: true,
-              )
-            else
-              const SizedBox.square(
-                dimension: 44,
-                child: Icon(Icons.send_rounded, color: Colors.blueGrey),
-              ),
+          else
+            const SizedBox.square(
+              dimension: 44,
+              child: Icon(Icons.send_rounded, color: Colors.blueGrey),
+            ),
         ],
       ),
     ],
@@ -662,116 +627,100 @@ class _ChatComposerState extends State<ChatComposer>
         child: active
             ? _recording()
             : Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            _circle(
-              Icons.add_rounded,
-              'Choose photo',
-              unavailable ? null : () => _photo(ImageSource.gallery),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 44),
-                padding: const EdgeInsets.only(left: 14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0xffcbdcff)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: widget.controller,
-                        maxLength: 2000,
-                        minLines: 1,
-                        maxLines: 4,
-                        decoration: const InputDecoration(
-                          border: InputBorder.none,
-                          hintText: 'Message',
-                          isDense: true,
-                          counterText: '',
-                          contentPadding: EdgeInsets.symmetric(
-                            vertical: 10,
-                          ),
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Emoji',
-                      onPressed: unavailable ? null : _emoji,
-                      icon: const Icon(
-                        Icons.sticky_note_2_outlined,
-                        size: 21,
-                        color: _ink,
-                      ),
-                      constraints: const BoxConstraints.tightFor(
-                        width: 39,
-                        height: 42,
-                      ),
-                      padding: EdgeInsets.zero,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            _circle(
-              Icons.camera_alt_outlined,
-              'Camera',
-              unavailable ? null : () => _photo(ImageSource.camera),
-            ),
-            const SizedBox(width: 6),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: widget.controller,
-              builder: (context, value, _) {
-                if (unavailable)
-                  return const SizedBox.square(
-                    dimension: 44,
-                    child: Padding(
-                      padding: EdgeInsets.all(10),
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  );
-                if (value.text.trim().isNotEmpty)
-                  return _circle(
-                    Icons.send_rounded,
-                    'Send',
-                    _text,
-                    primary: true,
-                  );
-                return Semantics(
-                  button: true,
-                  label: 'Record a voice message',
-                  hint: 'Tap to record, hold and release to pause, or slide up to lock.',
-                  onTap: _begin,
-                  child: Listener(
-                    behavior: HitTestBehavior.opaque,
-                    onPointerDown: _press,
-                    child: const DecoratedBox(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _circle(
+                    Icons.add_rounded,
+                    'Choose photo',
+                    unavailable ? null : () => _photo(ImageSource.gallery),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      padding: const EdgeInsets.only(left: 14),
                       decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xff298cff), _blue],
-                        ),
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: const Color(0xffcbdcff)),
                       ),
-                      child: SizedBox.square(
-                        dimension: 44,
-                        child: Icon(
-                          Icons.mic_rounded,
-                          color: Colors.white,
-                        ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: widget.controller,
+                              maxLength: 2000,
+                              minLines: 1,
+                              maxLines: 4,
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                hintText: 'Message',
+                                isDense: true,
+                                counterText: '',
+                                contentPadding: EdgeInsets.symmetric(vertical: 10),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Emoji',
+                            enableFeedback: false,
+                            onPressed: LoopTouch.bind(Cue.tap, unavailable ? null : _emoji),
+                            icon: const Icon(Icons.sticky_note_2_outlined, size: 21, color: _ink),
+                            constraints: const BoxConstraints.tightFor(width: 39, height: 42),
+                            padding: EdgeInsets.zero,
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                );
-              },
-            ),
-          ],
-        ),
+                  const SizedBox(width: 6),
+                  _circle(
+                    Icons.camera_alt_outlined,
+                    'Camera',
+                    unavailable ? null : () => _photo(ImageSource.camera),
+                  ),
+                  const SizedBox(width: 6),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: widget.controller,
+                    builder: (context, value, _) {
+                      if (unavailable)
+                        return const SizedBox.square(
+                          dimension: 44,
+                          child: Padding(
+                            padding: EdgeInsets.all(10),
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        );
+                      if (value.text.trim().isNotEmpty)
+                        return _circle(Icons.send_rounded, 'Send', _text, primary: true);
+                      return Semantics(
+                        button: true,
+                        label: 'Record a voice message',
+                        hint: 'Tap to record, hold and release to pause, or slide up to lock.',
+                        onTap: _begin,
+                        child: Listener(
+                          behavior: HitTestBehavior.opaque,
+                          onPointerDown: _press,
+                          child: const DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xff298cff), _blue],
+                              ),
+                            ),
+                            child: SizedBox.square(
+                              dimension: 44,
+                              child: Icon(Icons.mic_rounded, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
       ),
     ),
   );
@@ -793,11 +742,7 @@ class _Wave extends CustomPainter {
       final amp = j < 0 ? 0.0 : levels[j];
       final half = 0.5 + amp * (size.height * .43);
       final x = 2.0 + 4.6 * i;
-      canvas.drawLine(
-        Offset(x, size.height / 2 - half),
-        Offset(x, size.height / 2 + half),
-        paint,
-      );
+      canvas.drawLine(Offset(x, size.height / 2 - half), Offset(x, size.height / 2 + half), paint);
     }
   }
 
@@ -823,8 +768,9 @@ class MessageBubble extends StatelessWidget {
     final d = doc.data();
     final stamp = d['createdAt'];
     final time = stamp is Timestamp
-        ? MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(stamp.toDate().toLocal()))
+        ? MaterialLocalizations.of(
+            context,
+          ).formatTimeOfDay(TimeOfDay.fromDateTime(stamp.toDate().toLocal()))
         : '';
     final photo = d['kind'] == 'photo' && d['once'] != true;
     final call = d['kind'] == 'call';
@@ -835,143 +781,129 @@ class MessageBubble extends StatelessWidget {
         Text(
           time,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 10.5,
+            height: 1.12,
             color: mine || photo ? Colors.white70 : Colors.blueGrey,
           ),
         ),
         if (mine && !call) ...[
-          const SizedBox(width: 4),
+          const SizedBox(width: 3),
           Icon(
             switch (status) {
               ChatMessageStatus.pending => Icons.schedule,
               ChatMessageStatus.sent => Icons.done,
               _ => Icons.done_all,
             },
-            size: 16,
-            color: status == ChatMessageStatus.seen
-                ? const Color(0xff73faff)
-                : Colors.white70,
+            size: 14,
+            color: status == ChatMessageStatus.seen ? const Color(0xff73faff) : Colors.white70,
             semanticLabel: status.name,
           ),
         ],
       ],
     );
-    const big = Radius.circular(19), small = Radius.circular(4);
+    const big = Radius.circular(17), small = Radius.circular(4);
     final shape = BorderRadius.only(
       topLeft: big,
       topRight: big,
       bottomLeft: mine ? big : small,
       bottomRight: mine ? small : big,
     );
-    final media = _Attachment(
-      doc: doc,
-      service: service,
-      ink: color,
-      mine: mine,
-    );
+    final media = _Attachment(doc: doc, service: service, ink: color, mine: mine);
     final missed = call && !mine && d['outcome'] == 'missed';
     final bubble = Container(
       constraints: BoxConstraints(
         maxWidth: MediaQuery.sizeOf(context).width * (photo ? 0.66 : 0.77),
       ),
       clipBehavior: Clip.antiAlias,
-      padding: photo
-          ? EdgeInsets.zero
-          : const EdgeInsets.fromLTRB(13, 10, 12, 7),
+      padding: photo ? EdgeInsets.zero : const EdgeInsets.fromLTRB(11, 5, 10, 4),
       decoration: BoxDecoration(
         color: mine ? null : Colors.white,
         gradient: mine
             ? const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xff1c6dea), _blue],
-        )
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xff1c6dea), _blue],
+              )
             : null,
         borderRadius: shape,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x150540aa),
-            blurRadius: 6,
-            offset: Offset(0, 3),
-          ),
-        ],
+        boxShadow: const [BoxShadow(color: Color(0x150540aa), blurRadius: 6, offset: Offset(0, 3))],
       ),
       child: photo
           ? Stack(
-        children: [
-          media,
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Colors.black54],
-                  ),
-                ),
-                padding: const EdgeInsets.fromLTRB(9, 21, 9, 7),
-                alignment: Alignment.bottomRight,
-                child: footer,
-              ),
-            ),
-          ),
-        ],
-      )
-          : Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          if (call)
-            Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  missed
-                      ? Icons.call_missed_rounded
-                      : d['video'] == true
-                      ? Icons.videocam_rounded
-                      : mine
-                      ? Icons.call_made_rounded
-                      : Icons.call_received_rounded,
-                  color: missed
-                      ? _red
-                      : mine
-                      ? Colors.white
-                      : _blue,
-                  size: 20,
-                ),
-                const SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    mine && d['outcome'] == 'missed'
-                        ? 'Unanswered call'
-                        : d['text'] as String,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: missed ? _red : color,
+                media,
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, Colors.black54],
+                        ),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(9, 21, 9, 7),
+                      alignment: Alignment.bottomRight,
+                      child: footer,
                     ),
                   ),
                 ),
               ],
             )
-          else if (d['kind'] == null)
-            _MessageText(d['text'] as String, color)
-          else
-            media,
-          const SizedBox(height: 3),
-          footer,
-        ],
-      ),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (call)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        missed
+                            ? Icons.call_missed_rounded
+                            : d['video'] == true
+                            ? Icons.videocam_rounded
+                            : mine
+                            ? Icons.call_made_rounded
+                            : Icons.call_received_rounded,
+                        color: missed
+                            ? _red
+                            : mine
+                            ? Colors.white
+                            : _blue,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 7),
+                      Flexible(
+                        child: Text(
+                          mine && d['outcome'] == 'missed'
+                              ? 'Unanswered call'
+                              : d['text'] as String,
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.2,
+                            fontWeight: FontWeight.w600,
+                            color: missed ? _red : color,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else if (d['kind'] == null)
+                  _MessageText(d['text'] as String, color)
+                else
+                  media,
+                const SizedBox(height: 1),
+                footer,
+              ],
+            ),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
-        mainAxisAlignment: mine
-            ? MainAxisAlignment.end
-            : MainAxisAlignment.start,
+        mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
         children: [
           if (mine && photo) _forward(context),
           Flexible(child: bubble),
@@ -988,7 +920,8 @@ class MessageBubble extends StatelessWidget {
       backgroundColor: Color(0x300b4abf),
       child: Icon(Icons.forward_rounded, color: _blue, size: 21),
     ),
-    onPressed: () async {
+    enableFeedback: false,
+    onPressed: LoopTouch.bind(Cue.tap, () async {
       try {
         final chosen = await showModalBottomSheet<String>(
           context: context,
@@ -997,10 +930,8 @@ class MessageBubble extends StatelessWidget {
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: service.inbox(),
               builder: (context, snap) {
-                if (snap.hasError)
-                  return const Center(child: Text('Unable to load chats'));
-                if (!snap.hasData)
-                  return const Center(child: CircularProgressIndicator());
+                if (snap.hasError) return const Center(child: Text('Unable to load chats'));
+                if (!snap.hasData) return const Center(child: CircularProgressIndicator());
                 final rooms = snap.data!.docs;
                 return ListView(
                   shrinkWrap: true,
@@ -1013,20 +944,16 @@ class MessageBubble extends StatelessWidget {
                     ),
                     for (final r in rooms)
                       StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                        stream: service.profile(
-                          r.id,
-                          service.otherParticipant(r.data())!,
-                        ),
+                        stream: service.profile(r.id, service.otherParticipant(r.data())!),
                         builder: (context, p) => ListTile(
                           leading: ChatCardAvatar(
                             url: p.data?.data()?['photoURL'] as String?,
                             size: 36,
                           ),
-                          title: Text(
-                            p.data?.data()?['name'] ?? 'LostLoop user',
-                          ),
+                          title: Text(p.data?.data()?['name'] ?? 'LostLoop user'),
                           subtitle: Text(r.data()['listingTitle'] ?? ''),
-                          onTap: () => Navigator.pop(c, r.id),
+                          enableFeedback: false,
+                          onTap: LoopTouch.bind(Cue.tap, () => Navigator.pop(c, r.id)),
                         ),
                       ),
                   ],
@@ -1042,32 +969,32 @@ class MessageBubble extends StatelessWidget {
             title: const Text('Forward this photo?'),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(c),
+                style: const ButtonStyle(enableFeedback: false),
+                onPressed: LoopTouch.bind(Cue.tap, () => Navigator.pop(c)),
                 child: const Text('Cancel'),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(c, true),
+                style: const ButtonStyle(enableFeedback: false),
+                onPressed: LoopTouch.bind(Cue.send, () => Navigator.pop(c, true)),
                 child: const Text('Forward'),
               ),
             ],
           ),
         );
         if (accept != true) return;
-        final snap = await doc.reference.parent.parent!
-            .collection('media')
-            .doc(doc.id)
-            .get();
+        final snap = await doc.reference.parent.parent!.collection('media').doc(doc.id).get();
         await service.sendMedia(chosen, (snap.data()!['bytes'] as Blob).bytes);
         if (context.mounted)
-          ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('Photo forwarded')));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Photo forwarded')));
       } catch (_) {
         if (context.mounted)
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Unable to forward photo')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Unable to forward photo')));
       }
-    },
+    }),
   );
 }
 
@@ -1084,27 +1011,21 @@ class _MessageTextState extends State<_MessageText> {
   @override
   Widget build(BuildContext context) {
     final long = widget.text.characters.length > 380;
-    final value = long && !more
-        ? widget.text.characters.take(380).toString()
-        : widget.text;
+    final value = long && !more ? widget.text.characters.take(380).toString() : widget.text;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SelectableText(
-          value,
-          style: TextStyle(color: widget.color, fontSize: 16, height: 1.35),
-        ),
+        SelectableText(value, style: TextStyle(color: widget.color, fontSize: 15, height: 1.23)),
         if (long)
           InkWell(
-            onTap: () => setState(() => more = !more),
+            enableFeedback: false,
+            onTap: LoopTouch.bind(Cue.tap, () => setState(() => more = !more)),
             child: Padding(
               padding: const EdgeInsets.only(top: 5),
               child: Text(
                 more ? 'Show less' : 'Read more',
                 style: TextStyle(
-                  color: widget.color == Colors.white
-                      ? const Color(0xff95f6ff)
-                      : _blue,
+                  color: widget.color == Colors.white ? const Color(0xff95f6ff) : _blue,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -1135,9 +1056,7 @@ class _AttachmentState extends State<_Attachment> {
   late Future<Uint8List> data = load();
   bool fetching = false;
   Future<Uint8List> load() async {
-    final ref = widget.doc.reference.parent.parent!
-        .collection('media')
-        .doc(widget.doc.id);
+    final ref = widget.doc.reference.parent.parent!.collection('media').doc(widget.doc.id);
     final snap = await ref.get();
     return (snap.data()!['bytes'] as Blob).bytes;
   }
@@ -1153,11 +1072,13 @@ class _AttachmentState extends State<_Attachment> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(c),
+            style: const ButtonStyle(enableFeedback: false),
+            onPressed: LoopTouch.bind(Cue.tap, () => Navigator.pop(c)),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(c, true),
+            style: const ButtonStyle(enableFeedback: false),
+            onPressed: LoopTouch.bind(Cue.tap, () => Navigator.pop(c, true)),
             child: const Text('Open'),
           ),
         ],
@@ -1181,9 +1102,9 @@ class _AttachmentState extends State<_Attachment> {
       );
     } catch (_) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Already opened or unavailable.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Already opened or unavailable.')));
     } finally {
       if (mounted) setState(() => fetching = false);
     }
@@ -1196,9 +1117,13 @@ class _AttachmentState extends State<_Attachment> {
     if (d['once'] == true) {
       final opened = d['openedAt'] != null;
       return InkWell(
-        onTap: widget.mine || opened || fetching ? null : () => _open(voice),
+        enableFeedback: false,
+        onTap: LoopTouch.bind(
+          Cue.tap,
+          widget.mine || opened || fetching ? null : () => _open(voice),
+        ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7),
+          padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1217,18 +1142,11 @@ class _AttachmentState extends State<_Attachment> {
                       : voice
                       ? 'Listen once'
                       : 'View once',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: widget.ink,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: widget.ink),
                 ),
               ),
               const SizedBox(width: 7),
-              Icon(
-                voice ? Icons.mic_none : Icons.photo_outlined,
-                color: widget.ink,
-                size: 18,
-              ),
+              Icon(voice ? Icons.mic_none : Icons.photo_outlined, color: widget.ink, size: 18),
             ],
           ),
         ),
@@ -1239,40 +1157,28 @@ class _AttachmentState extends State<_Attachment> {
       builder: (context, snap) {
         if (snap.hasError)
           return TextButton(
-            onPressed: () => setState(() => data = load()),
-            child: Text(
-              'Retry attachment',
-              style: TextStyle(color: widget.ink),
-            ),
+            style: const ButtonStyle(enableFeedback: false),
+            onPressed: LoopTouch.bind(Cue.tap, () => setState(() => data = load())),
+            child: Text('Retry attachment', style: TextStyle(color: widget.ink)),
           );
         if (!snap.hasData)
           return const SizedBox(
             width: 160,
-            height: 62,
+            height: 38,
             child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
           );
         final bytes = snap.data!;
-        if (voice)
-          return _AudioClip(
-            bytes: bytes,
-            ink: widget.ink,
-            seconds: d['seconds'] as int,
-          );
+        if (voice) return _AudioClip(bytes: bytes, ink: widget.ink, seconds: d['seconds'] as int);
         return GestureDetector(
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => Scaffold(
-                backgroundColor: Colors.black,
-                appBar: AppBar(
+          onTap: LoopTouch.bind(
+            Cue.tap,
+            () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => Scaffold(
                   backgroundColor: Colors.black,
-                  foregroundColor: Colors.white,
-                ),
-                body: Center(
-                  child: InteractiveViewer(
-                    maxScale: 5,
-                    child: Image.memory(bytes),
-                  ),
+                  appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+                  body: Center(child: InteractiveViewer(maxScale: 5, child: Image.memory(bytes))),
                 ),
               ),
             ),
@@ -1284,10 +1190,8 @@ class _AttachmentState extends State<_Attachment> {
               width: 265,
               fit: BoxFit.cover,
               cacheWidth: 780,
-              errorBuilder: (_, __, ___) => const SizedBox(
-                height: 85,
-                child: Center(child: Text('Photo unavailable')),
-              ),
+              errorBuilder: (_, __, ___) =>
+                  const SizedBox(height: 85, child: Center(child: Text('Photo unavailable'))),
             ),
           ),
         );
@@ -1300,11 +1204,7 @@ class _AudioClip extends StatefulWidget {
   final Uint8List bytes;
   final int seconds;
   final Color ink;
-  const _AudioClip({
-    required this.bytes,
-    required this.seconds,
-    required this.ink,
-  });
+  const _AudioClip({required this.bytes, required this.seconds, required this.ink});
   @override
   State<_AudioClip> createState() => _AudioClipState();
 }
@@ -1313,6 +1213,12 @@ class _AudioClipState extends State<_AudioClip> {
   final player = AudioPlayer();
   bool playing = false;
   int elapsed = 0;
+  int? actualDurationMs;
+  List<double> _samples = const [];
+  bool _extracting = true;
+  // Extract one visible note at a time, avoiding dozens of native decoders.
+  static Future<void> _extractionQueue = Future<void>.value();
+
   @override
   void initState() {
     super.initState();
@@ -1322,9 +1228,68 @@ class _AudioClipState extends State<_AudioClip> {
     player.onPositionChanged.listen((d) {
       if (mounted) setState(() => elapsed = d.inMilliseconds);
     });
-    player.onPlayerComplete.listen((_) {
-      if (mounted) setState(() => elapsed = 0);
+    player.onDurationChanged.listen((d) {
+      if (mounted && d.inMilliseconds > 0) {
+        setState(() => actualDurationMs = d.inMilliseconds);
+      }
     });
+    player.onPlayerComplete.listen((_) {
+      if (mounted)
+        setState(() {
+          elapsed = 0;
+          playing = false;
+        });
+    });
+    _extractionQueue = _extractionQueue.then((_) => _loadWaveform());
+  }
+
+  Future<void> _loadWaveform() async {
+    if (!mounted) return;
+    Directory? scratch;
+    waveforms.WaveformExtractionController? extractor;
+    List<double> samples = const [];
+    try {
+      // The native waveform extractor reads paths. Use an isolated temporary
+      // file only for ordinary (not listen-once) voice messages.
+      if (!Platform.isAndroid && !Platform.isIOS) return;
+      final cache = await getTemporaryDirectory();
+      if (!mounted) return;
+      scratch = await cache.createTemp('loop_wave_');
+      final note = File('${scratch.path}/note.m4a');
+      await note.writeAsBytes(widget.bytes, flush: true);
+      if (!mounted) return;
+      extractor = waveforms.WaveformExtractionController();
+      final data = await extractor
+          .extractWaveformData(path: note.path, noOfSamples: 64)
+          .timeout(const Duration(seconds: 15));
+
+      // Scale the measured envelope, not random decorative bars. Keep silence
+      // at zero and preserve the relative magnitude of the measured peaks.
+      final finite = data.map((v) => v.isFinite ? v.abs() : 0.0).toList();
+      final peak = finite.fold<double>(0, (a, b) => math.max(a, b));
+      if (finite.isNotEmpty) {
+        samples = peak == 0
+            ? List<double>.filled(finite.length, 0)
+            : finite.map((v) => (v / peak).clamp(0.0, 1.0).toDouble()).toList();
+      }
+    } catch (_) {
+      // Preserve playback if the waveform decoder cannot handle a file.
+      try {
+        await extractor?.stopWaveformExtraction().timeout(const Duration(seconds: 3));
+      } catch (_) {}
+    } finally {
+      if (scratch != null) {
+        try {
+          await scratch.delete(recursive: true);
+        } catch (_) {}
+      }
+      if (mounted) {
+        setState(() {
+          _samples = samples;
+          _extracting = false;
+        });
+      }
+    }
   }
 
   @override
@@ -1350,44 +1315,104 @@ class _AudioClipState extends State<_AudioClip> {
         await player.play(BytesSource(widget.bytes, mimeType: 'audio/mp4'));
       }
     } catch (_) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to play recording.')),
-        );
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Unable to play recording.')));
+      }
     }
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 215,
-    child: Row(
-      children: [
-        IconButton(
-          tooltip: playing ? 'Pause' : 'Play',
-          onPressed: toggle,
-          icon: Icon(
-            playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
-            color: widget.ink,
-            size: 32,
+  Widget build(BuildContext context) {
+    final total = actualDurationMs ?? math.max(1, widget.seconds * 1000);
+    final progress = (elapsed / total).clamp(0.0, 1.0).toDouble();
+    return SizedBox(
+      width: 215,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 38,
+            height: 37,
+            child: IconButton(
+              constraints: const BoxConstraints.tightFor(width: 38, height: 37),
+              padding: EdgeInsets.zero,
+              tooltip: playing ? 'Pause' : 'Play',
+              enableFeedback: false,
+              onPressed: LoopTouch.bind(Cue.select, toggle),
+              icon: Icon(
+                playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
+                color: widget.ink,
+                size: 30,
+              ),
+            ),
           ),
-        ),
-        Expanded(
-          child: LinearProgressIndicator(
-            value: (elapsed / (1000 * widget.seconds))
-                .clamp(0.0, 1.0)
-                .toDouble(),
-            color: widget.ink,
-            backgroundColor: widget.ink.withValues(alpha: .25),
+          const SizedBox(width: 3),
+          Expanded(
+            child: Semantics(
+              label: _samples.isEmpty
+                  ? (_extracting ? 'Loading audio waveform' : 'Playback progress')
+                  : 'Voice message amplitude waveform',
+              value: '${(progress * 100).round()} percent played',
+              child: SizedBox(
+                height: 26,
+                child: _samples.isEmpty
+                    ? Center(
+                        child: LinearProgressIndicator(
+                          minHeight: 2,
+                          value: progress,
+                          color: widget.ink,
+                          backgroundColor: widget.ink.withValues(alpha: .32),
+                        ),
+                      )
+                    : CustomPaint(painter: _PlaybackWaveform(_samples, progress, widget.ink)),
+              ),
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          _duration(playing ? elapsed ~/ 1000 : widget.seconds),
-          style: TextStyle(color: widget.ink),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(width: 7),
+          Text(
+            _duration(playing || elapsed > 0 ? elapsed ~/ 1000 : widget.seconds),
+            style: TextStyle(color: widget.ink, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Paint the extracted amplitude envelope with played/unplayed segments.
+class _PlaybackWaveform extends CustomPainter {
+  final List<double> samples;
+  final double progress;
+  final Color ink;
+  const _PlaybackWaveform(this.samples, this.progress, this.ink);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (samples.isEmpty || size.width <= 0 || size.height <= 0) return;
+    final bars = math.max(1, math.min(samples.length, (size.width / 3.8).floor()));
+    final step = size.width / bars;
+    final paint = Paint()
+      ..strokeWidth = math.min(2.4, step * .66)
+      ..strokeCap = StrokeCap.round;
+
+    for (int i = 0; i < bars; i++) {
+      final start = (i * samples.length / bars).floor();
+      final end = math.min(samples.length, ((i + 1) * samples.length / bars).ceil());
+      double amplitude = 0;
+      for (int j = start; j < end; j++) {
+        amplitude = math.max(amplitude, samples[j]);
+      }
+      final half = 1.0 + amplitude * (size.height * .44 - 1.0);
+      final x = (i + .5) * step;
+      paint.color = (i + .5) / bars <= progress ? ink : ink.withValues(alpha: .58);
+      canvas.drawLine(Offset(x, size.height / 2 - half), Offset(x, size.height / 2 + half), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PlaybackWaveform old) =>
+      old.samples != samples || old.progress != progress || old.ink != ink;
 }
 
 class _SingleViewer extends StatefulWidget {
@@ -1398,8 +1423,7 @@ class _SingleViewer extends StatefulWidget {
   State<_SingleViewer> createState() => _SingleViewerState();
 }
 
-class _SingleViewerState extends State<_SingleViewer>
-    with WidgetsBindingObserver {
+class _SingleViewerState extends State<_SingleViewer> with WidgetsBindingObserver {
   AudioPlayer? player;
   bool failed = false, closing = false;
   late final MemoryImage photo = MemoryImage(widget.bytes);
@@ -1429,8 +1453,7 @@ class _SingleViewerState extends State<_SingleViewer>
     if (!mounted || closing) return;
     closing = true;
     final route = ModalRoute.of(context);
-    if (route != null && route.isActive)
-      Navigator.of(context).removeRoute(route);
+    if (route != null && route.isActive) Navigator.of(context).removeRoute(route);
   }
 
   @override
@@ -1469,31 +1492,24 @@ class _SingleViewerState extends State<_SingleViewer>
     body: Center(
       child: widget.voice
           ? Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.graphic_eq_rounded,
-            color: Colors.white,
-            size: 52,
-          ),
-          const SizedBox(height: 18),
-          Text(
-            failed ? 'Playback failed' : 'Playing voice message',
-            style: const TextStyle(color: Colors.white),
-          ),
-        ],
-      )
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 52),
+                const SizedBox(height: 18),
+                Text(
+                  failed ? 'Playback failed' : 'Playing voice message',
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ],
+            )
           : InteractiveViewer(
-        maxScale: 5,
-        child: Image(
-          image: photo,
-          errorBuilder: (_, __, ___) => const Text(
-            'Image unavailable',
-            style: TextStyle(color: Colors.white),
-          ),
-        ),
-      ),
+              maxScale: 5,
+              child: Image(
+                image: photo,
+                errorBuilder: (_, __, ___) =>
+                    const Text('Image unavailable', style: TextStyle(color: Colors.white)),
+              ),
+            ),
     ),
   );
 }
-
