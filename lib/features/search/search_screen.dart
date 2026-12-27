@@ -1,3 +1,4 @@
+import 'package:semes_project/shared/loop_touch.dart';
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -37,8 +38,15 @@ class _SearchScreenState extends State<SearchScreen> {
   static const blue = Color(0xFF143DF4);
   static const muted = Color(0xFF52617D);
   static const categories = [
-    'Electronics', 'Bags', 'Wallets', 'Keys', 'Documents',
-    'Clothing', 'Accessories', 'Books', 'Other',
+    'Electronics',
+    'Bags',
+    'Wallets',
+    'Keys',
+    'Documents',
+    'Clothing',
+    'Accessories',
+    'Books',
+    'Other',
   ];
 
   static const double _horizontalPadding = 16;
@@ -101,8 +109,10 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   bool _isCurrentHistory(String uid, int request) =>
-      mounted && historyUid == uid && _historyRequest == request &&
-          FirebaseAuth.instance.currentUser?.uid == uid;
+      mounted &&
+      historyUid == uid &&
+      _historyRequest == request &&
+      FirebaseAuth.instance.currentUser?.uid == uid;
 
   Future<void> refreshHistory() async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -154,8 +164,7 @@ class _SearchScreenState extends State<SearchScreen> {
     debounce?.cancel();
     setState(() => query = value);
     FocusScope.of(context).unfocus();
-    unawaited(changeHistory((uid) =>
-        history.save(uid, value, service.normalizeText(value))));
+    unawaited(changeHistory((uid) => history.save(uid, value, service.normalizeText(value))));
   }
 
   void changeQuery(String value) {
@@ -227,10 +236,12 @@ class _SearchScreenState extends State<SearchScreen> {
       stops: [0, .5, 1],
     ),
     border: Border.all(color: const Color(0xEFFFFFFF), width: 1.1),
-    boxShadow: raised ? const [
-      BoxShadow(color: Color(0x4082A9E8), blurRadius: 8, offset: Offset(0, 4)),
-      BoxShadow(color: Color(0x90FFFFFF), blurRadius: 5, offset: Offset(-2, -2)),
-    ] : null,
+    boxShadow: raised
+        ? const [
+            BoxShadow(color: Color(0x4082A9E8), blurRadius: 8, offset: Offset(0, 4)),
+            BoxShadow(color: Color(0x90FFFFFF), blurRadius: 5, offset: Offset(-2, -2)),
+          ]
+        : null,
   );
 
   Widget _buildTitle() => Row(
@@ -238,7 +249,8 @@ class _SearchScreenState extends State<SearchScreen> {
       if (!widget.embedded && Navigator.canPop(context)) ...[
         IconButton(
           tooltip: 'Back',
-          onPressed: () => Navigator.maybePop(context),
+          enableFeedback: false,
+          onPressed: LoopTouch.bind(Cue.nav, () => Navigator.maybePop(context)),
           icon: const Icon(Icons.arrow_back_rounded, color: navy),
         ),
         const SizedBox(width: 0),
@@ -263,28 +275,46 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget buildHistory() {
     if (historyError != null) {
-      return Row(children: [
-        Expanded(child: Text(historyError!, style: _font(12, color: muted))),
-        TextButton(onPressed: historyBusy ? null : refreshHistory, child: const Text('Retry')),
-      ]);
+      return Row(
+        children: [
+          Expanded(
+            child: Text(historyError!, style: _font(12, color: muted)),
+          ),
+          TextButton(
+            style: const ButtonStyle(enableFeedback: false),
+            onPressed: LoopTouch.bind(Cue.tap, historyBusy ? null : refreshHistory),
+            child: const Text('Retry'),
+          ),
+        ],
+      );
     }
     if (recent.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(children: [
-          Expanded(child: Text('Recent searches', style: _font(14, weight: FontWeight.w700))),
-          TextButton(
-            onPressed: historyBusy ? null : () => changeHistory(history.clear),
-            style: TextButton.styleFrom(
-              foregroundColor: blue,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              minimumSize: const Size(0, 32),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        Row(
+          children: [
+            Expanded(
+              child: Text('Recent searches', style: _font(14, weight: FontWeight.w700)),
             ),
-            child: Text('Clear all', style: _font(13, color: blue, weight: FontWeight.w600)),
-          ),
-        ]),
+            TextButton(
+              onPressed: LoopTouch.bind(
+                Cue.danger,
+                historyBusy ? null : () => changeHistory(history.clear),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: blue,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ).copyWith(enableFeedback: false),
+              child: Text(
+                'Clear all',
+                style: _font(13, color: blue, weight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 3),
         SizedBox(
           height: 40,
@@ -310,31 +340,59 @@ class _SearchScreenState extends State<SearchScreen> {
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(20),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Flexible(child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: historyBusy ? null : () {
-              controller.text = value;
-              controller.selection = TextSelection.collapsed(offset: value.length);
-              submitQuery(value);
-            },
-            child: Padding(
-              padding: const EdgeInsets.only(left: 10, right: 3),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.history_rounded, size: 16, color: navy),
-                const SizedBox(width: 6),
-                Flexible(child: Text(value, maxLines: 1, overflow: TextOverflow.clip,
-                    style: _font(12, weight: FontWeight.w600))),
-              ]),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                enableFeedback: false,
+                onTap: LoopTouch.bind(
+                  Cue.select,
+                  historyBusy
+                      ? null
+                      : () {
+                          controller.text = value;
+                          controller.selection = TextSelection.collapsed(offset: value.length);
+                          submitQuery(value);
+                        },
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 10, right: 3),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.history_rounded, size: 16, color: navy),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          value,
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
+                          style: _font(12, weight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          )),
-          SizedBox(width: 32, height: 32, child: IconButton(
-            padding: EdgeInsets.zero,
-            tooltip: 'Remove search',
-            icon: const Icon(Icons.close_rounded, size: 16, color: navy),
-            onPressed: historyBusy ? null : () => changeHistory((uid) => history.remove(uid, value)),
-          )),
-        ]),
+            SizedBox(
+              width: 32,
+              height: 32,
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                tooltip: 'Remove search',
+                icon: const Icon(Icons.close_rounded, size: 16, color: navy),
+                enableFeedback: false,
+                onPressed: LoopTouch.bind(
+                  Cue.danger,
+                  historyBusy ? null : () => changeHistory((uid) => history.remove(uid, value)),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -344,66 +402,90 @@ class _SearchScreenState extends State<SearchScreen> {
     height: _filterHeight,
     padding: const EdgeInsets.all(3),
     decoration: _frosted(_filterHeight / 2),
-    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _filterOption('all', 'All', Icons.grid_view_rounded),
-      const SizedBox(width: 3),
-      _filterOption('lost', 'Lost', Icons.search_rounded),
-      const SizedBox(width: 3),
-      _filterOption('found', 'Found', Icons.check_circle_outline_rounded),
-    ]),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _filterOption('all', 'All', Icons.grid_view_rounded),
+        const SizedBox(width: 3),
+        _filterOption('lost', 'Lost', Icons.search_rounded),
+        const SizedBox(width: 3),
+        _filterOption('found', 'Found', Icons.check_circle_outline_rounded),
+      ],
+    ),
   );
 
   Widget _filterOption(String value, String label, IconData icon) {
     final selected = (type ?? 'all') == value;
     final color = selected ? Colors.white : navy;
     final radius = BorderRadius.circular(_filterHeight / 2);
-    return Expanded(child: Semantics(
-      selected: selected,
-      button: true,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          gradient: selected ? const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF53B5FF), Color(0xFF197CF9), Color(0xFF143DF4), Color(0xFF2380F9)],
-            stops: [0, .3, .75, 1],
-          ) : null,
-          border: Border.all(color: selected ? const Color(0xFF9BD6FF) : Colors.transparent, width: 1),
-          boxShadow: selected ? const [
-            BoxShadow(color: Color(0x554A9EFF), blurRadius: 5, offset: Offset(0, 2)),
-          ] : null,
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: radius,
-          child: InkWell(
+    return Expanded(
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          decoration: BoxDecoration(
             borderRadius: radius,
-            onTap: () => setState(() => type = value == 'all' ? null : value),
-            child: Center(child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: FittedBox(fit: BoxFit.scaleDown, child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 19, color: color),
-                  const SizedBox(width: 6),
-                  Text(label, style: _font(14, color: color, weight: FontWeight.w600)),
-                ],
-              )),
-            )),
+            gradient: selected
+                ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFF53B5FF),
+                      Color(0xFF197CF9),
+                      Color(0xFF143DF4),
+                      Color(0xFF2380F9),
+                    ],
+                    stops: [0, .3, .75, 1],
+                  )
+                : null,
+            border: Border.all(
+              color: selected ? const Color(0xFF9BD6FF) : Colors.transparent,
+              width: 1,
+            ),
+            boxShadow: selected
+                ? const [BoxShadow(color: Color(0x554A9EFF), blurRadius: 5, offset: Offset(0, 2))]
+                : null,
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: radius,
+            child: InkWell(
+              borderRadius: radius,
+              enableFeedback: false,
+              onTap: LoopTouch.bind(
+                Cue.select,
+                () => setState(() => type = value == 'all' ? null : value),
+              ),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(icon, size: 19, color: color),
+                        const SizedBox(width: 6),
+                        Text(
+                          label,
+                          style: _font(14, color: color, weight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
-    ));
+    );
   }
 
   Widget _buildCategoryFilter() {
-    final options = <String>{
-      'all', ...categories,
-      if (category != null) category!,
-    }.toList();
+    final options = <String>{'all', ...categories, if (category != null) category!}.toList();
     return CustomDropdown<String>(
       value: category ?? 'all',
       items: options,
@@ -418,7 +500,9 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _buildDateFilter() {
     final range = dates;
-    final label = range == null ? 'Incident Date' : '${formatDate(range.start)} – ${formatDate(range.end)}';
+    final label = range == null
+        ? 'Incident Date'
+        : '${formatDate(range.start)} – ${formatDate(range.end)}';
     final radius = BorderRadius.circular(_controlHeight / 2);
     return Container(
       height: _controlHeight,
@@ -426,64 +510,88 @@ class _SearchScreenState extends State<SearchScreen> {
       child: Material(
         color: Colors.transparent,
         borderRadius: radius,
-        child: Row(children: [
-          Expanded(child: Tooltip(
-            message: label,
-            child: InkWell(
-              borderRadius: radius,
-              onTap: pickDates,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 13, right: 4),
-                child: Row(children: [
-                  const Icon(Icons.calendar_today_outlined, color: navy, size: 20),
-                  const SizedBox(width: 9),
-                  Expanded(child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(label, maxLines: 1, style: _font(14, weight: FontWeight.w600)),
-                  )),
-                ]),
+        child: Row(
+          children: [
+            Expanded(
+              child: Tooltip(
+                message: label,
+                child: InkWell(
+                  borderRadius: radius,
+                  enableFeedback: false,
+                  onTap: LoopTouch.bind(Cue.select, pickDates),
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 13, right: 4),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.calendar_today_outlined, color: navy, size: 20),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              style: _font(14, weight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-          )),
-          if (range != null) SizedBox(width: 34, child: IconButton(
-            padding: EdgeInsets.zero,
-            tooltip: 'Clear incident date',
-            onPressed: () => setState(() => dates = null),
-            icon: const Icon(Icons.close_rounded, size: 17, color: muted),
-          )),
-          TextButton(
-            onPressed: clear,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              foregroundColor: blue,
-              minimumSize: const Size(0, 40),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            if (range != null)
+              SizedBox(
+                width: 34,
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  tooltip: 'Clear incident date',
+                  enableFeedback: false,
+                  onPressed: LoopTouch.bind(Cue.tap, () => setState(() => dates = null)),
+                  icon: const Icon(Icons.close_rounded, size: 17, color: muted),
+                ),
+              ),
+            TextButton(
+              onPressed: LoopTouch.bind(Cue.tap, clear),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                foregroundColor: blue,
+                minimumSize: const Size(0, 40),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ).copyWith(enableFeedback: false),
+              child: Text(
+                'Reset',
+                style: _font(13, color: blue, weight: FontWeight.w700),
+              ),
             ),
-            child: Text('Reset', style: _font(13, color: blue, weight: FontWeight.w700)),
-          ),
-          const SizedBox(width: 2),
-        ]),
+            const SizedBox(width: 2),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildHeader() => Padding(
     padding: const EdgeInsets.fromLTRB(_horizontalPadding, 4, _horizontalPadding, 0),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _buildTitle(),
-      // Leave room above the shared bar for its raised cartoon artwork.
-      const SizedBox(height: 10),
-      _buildSearchField(),
-      const SizedBox(height: 10),
-      if (controller.text.trim().isEmpty) buildHistory(),
-      _buildTypeFilter(),
-      const SizedBox(height: 10),
-      _buildCategoryFilter(),
-      const SizedBox(height: 9),
-      _buildDateFilter(),
-      const SizedBox(height: _sectionGap),
-    ]),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildTitle(),
+        // Leave room above the shared bar for its raised cartoon artwork.
+        const SizedBox(height: 10),
+        _buildSearchField(),
+        const SizedBox(height: 10),
+        if (controller.text.trim().isEmpty) buildHistory(),
+        _buildTypeFilter(),
+        const SizedBox(height: 10),
+        _buildCategoryFilter(),
+        const SizedBox(height: 9),
+        _buildDateFilter(),
+        const SizedBox(height: _sectionGap),
+      ],
+    ),
   );
 
   Widget _buildItem(ListingModel item) => ItemCard(
@@ -497,9 +605,8 @@ class _SearchScreenState extends State<SearchScreen> {
     status: item.type == 'lost' ? 'Missing' : 'Found',
     isLost: item.type == 'lost',
     onMessageTap: () => openListingChat(context, item),
-    onTap: () => Navigator.push(context, MaterialPageRoute(
-      builder: (_) => ListingDetails(listing: item),
-    )),
+    onTap: () =>
+        Navigator.push(context, MaterialPageRoute(builder: (_) => ListingDetails(listing: item))),
   );
 
   Widget _emptySearchState() => Padding(
@@ -526,8 +633,11 @@ class _SearchScreenState extends State<SearchScreen> {
             Text(
               'No matching items found',
               textAlign: TextAlign.center,
-              style: _font(17, color: navy, weight: FontWeight.w700)
-                  .copyWith(fontStyle: FontStyle.italic, height: 1.2),
+              style: _font(
+                17,
+                color: navy,
+                weight: FontWeight.w700,
+              ).copyWith(fontStyle: FontStyle.italic, height: 1.2),
             ),
             const SizedBox(height: 7),
             Text(
@@ -540,38 +650,26 @@ class _SearchScreenState extends State<SearchScreen> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(32),
                 boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x4564A9F5),
-                    blurRadius: 12,
-                    offset: Offset(0, 6),
-                  ),
+                  BoxShadow(color: Color(0x4564A9F5), blurRadius: 12, offset: Offset(0, 6)),
                 ],
               ),
               child: Material(
                 color: Colors.transparent,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(32),
-                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
                 clipBehavior: Clip.antiAlias,
                 child: Ink(
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF143DF4),
-                        Color(0xFF007DF8),
-                        Color(0xFF13C6ED),
-                      ],
+                      colors: [Color(0xFF143DF4), Color(0xFF007DF8), Color(0xFF13C6ED)],
                     ),
                     borderRadius: BorderRadius.circular(32),
                     border: Border.all(color: Colors.white, width: 1.5),
                   ),
                   child: InkWell(
-                    onTap: clear,
+                    enableFeedback: false,
+                    onTap: LoopTouch.bind(Cue.tap, clear),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -580,9 +678,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             child: Text(
                               'Reset Search',
                               textAlign: TextAlign.center,
-                              style: _font(13,
-                                  color: Colors.white,
-                                  weight: FontWeight.w700),
+                              style: _font(13, color: Colors.white, weight: FontWeight.w700),
                             ),
                           ),
                         ],
@@ -601,8 +697,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     // MainShell.extendBody provides clearance for the floating bottom bar.
-    final bottomNavigationClearance = widget.embedded
-        ? MediaQuery.paddingOf(context).bottom : 0.0;
+    final bottomNavigationClearance = widget.embedded ? MediaQuery.paddingOf(context).bottom : 0.0;
     return Scaffold(
       backgroundColor: AppbarWidget.background,
       appBar: const AppbarWidget(),
@@ -614,10 +709,15 @@ class _SearchScreenState extends State<SearchScreen> {
           builder: (context, snapshot) {
             final results = snapshot.hasData && !snapshot.hasError
                 ? service.searchListings(
-              listings: snapshot.data!, query: query,
-              filters: SearchFilters(type: type, category: category,
-                  startDate: dates?.start, endDate: dates?.end),
-            )
+                    listings: snapshot.data!,
+                    query: query,
+                    filters: SearchFilters(
+                      type: type,
+                      category: category,
+                      startDate: dates?.start,
+                      endDate: dates?.end,
+                    ),
+                  )
                 : <ListingModel>[];
             // One scrollable screen: filters remain usable with the keyboard open.
             return CustomScrollView(
@@ -626,37 +726,47 @@ class _SearchScreenState extends State<SearchScreen> {
               slivers: [
                 SliverToBoxAdapter(child: _buildHeader()),
                 if (snapshot.hasError)
-                  SliverToBoxAdapter(child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(children: [
-                      Text('Unable to load listings', style: _font(14, color: muted)),
-                      TextButton(onPressed: () => setState(() => stream = service.watchActiveListings()),
-                          child: Text('Retry', style: _font(14, color: blue))),
-                    ]),
-                  ))
-                else if (!snapshot.hasData)
-                  const SliverToBoxAdapter(child: Padding(
-                    padding: EdgeInsets.all(20), child: CustomLoader(size: 100),
-                  ))
-                else ...[
-                    SliverToBoxAdapter(child: SizedBox()),
-                    if (results.isEmpty)
-                      SliverToBoxAdapter(child: _emptySearchState())
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: _horizontalPadding),
-                        sliver: SliverList(delegate: SliverChildBuilderDelegate(
-                              (context, index) {
-                            final item = results[index];
-                            return Padding(
-                              key: ValueKey(item.id),
-                              padding: EdgeInsets.only(bottom: index == results.length - 1 ? 0 : 12),
-                              child: _buildItem(item),
-                            );
-                          }, childCount: results.length,
-                        )),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        children: [
+                          Text('Unable to load listings', style: _font(14, color: muted)),
+                          TextButton(
+                            style: const ButtonStyle(enableFeedback: false),
+                            onPressed: LoopTouch.bind(
+                              Cue.tap,
+                              () => setState(() => stream = service.watchActiveListings()),
+                            ),
+                            child: Text('Retry', style: _font(14, color: blue)),
+                          ),
+                        ],
                       ),
-                  ],
+                    ),
+                  )
+                else if (!snapshot.hasData)
+                  const SliverToBoxAdapter(
+                    child: Padding(padding: EdgeInsets.all(20), child: CustomLoader(size: 100)),
+                  )
+                else ...[
+                  SliverToBoxAdapter(child: SizedBox()),
+                  if (results.isEmpty)
+                    SliverToBoxAdapter(child: _emptySearchState())
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: _horizontalPadding),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate((context, index) {
+                          final item = results[index];
+                          return Padding(
+                            key: ValueKey(item.id),
+                            padding: EdgeInsets.only(bottom: index == results.length - 1 ? 0 : 12),
+                            child: _buildItem(item),
+                          );
+                        }, childCount: results.length),
+                      ),
+                    ),
+                ],
                 SliverToBoxAdapter(child: SizedBox(height: 24 + bottomNavigationClearance)),
               ],
             );

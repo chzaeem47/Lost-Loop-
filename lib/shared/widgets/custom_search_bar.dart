@@ -1,3 +1,4 @@
+import 'package:semes_project/shared/loop_touch.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -8,20 +9,13 @@ class CustomSearchBar extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
-  const CustomSearchBar({
-    super.key,
-    this.onTap,
-    this.controller,
-    this.onChanged,
-    this.onSubmitted,
-  });
+  const CustomSearchBar({super.key, this.onTap, this.controller, this.onChanged, this.onSubmitted});
 
   @override
   State<CustomSearchBar> createState() => _CustomSearchBarState();
 }
 
 class _CustomSearchBarState extends State<CustomSearchBar> {
-
   // Detect whether the search field is focused
   final FocusNode _focusNode = FocusNode();
 
@@ -54,7 +48,6 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-
         final double parentWidth = constraints.maxWidth;
 
         final double searchWidth = parentWidth;
@@ -67,11 +60,9 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
             clipBehavior: Clip.none,
 
             children: [
-
               // ==========================
               // MAIN SEARCH BAR
               // ==========================
-
               Positioned.fill(
                 child: Center(
                   child: AnimatedContainer(
@@ -88,40 +79,22 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
 
-                        colors: [
-                          Color(0xFFFFFFFF),
-                          Color(0xFFE4EEFD),
-                          Color(0xFFC8DAF6),
-                        ],
+                        colors: [Color(0xFFFFFFFF), Color(0xFFE4EEFD), Color(0xFFC8DAF6)],
                       ),
 
                       // Dynamic border color
                       border: Border.all(
-                        color: _isFocused
-                            ? const Color(0xFFF5F5F5)
-                            : const Color(0xEFFFFFFF),
+                        color: _isFocused ? const Color(0xFFF5F5F5) : const Color(0xEFFFFFFF),
 
                         width: 2.5,
                       ),
 
                       boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x5082A9E8),
-                          blurRadius: 10,
-                          offset: Offset(0, 4),
-                        ),
+                        BoxShadow(color: Color(0x5082A9E8), blurRadius: 10, offset: Offset(0, 4)),
 
-                        BoxShadow(
-                          color: Color(0xB0FFFFFF),
-                          blurRadius: 7,
-                          offset: Offset(-2, -3),
-                        ),
+                        BoxShadow(color: Color(0xB0FFFFFF), blurRadius: 7, offset: Offset(-2, -3)),
 
-                        BoxShadow(
-                          color: Color(0x1882A9E8),
-                          blurRadius: 16,
-                          offset: Offset(0, 3),
-                        ),
+                        BoxShadow(color: Color(0x1882A9E8), blurRadius: 16, offset: Offset(0, 3)),
                       ],
                     ),
 
@@ -135,11 +108,7 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
 
-                          colors: [
-                            Color(0xFFF8FAFF),
-                            Color(0xFFF0F5FF),
-                            Color(0xFFE6EEFE),
-                          ],
+                          colors: [Color(0xFFF8FAFF), Color(0xFFF0F5FF), Color(0xFFE6EEFE)],
 
                           stops: [0.0, 0.48, 1.0],
                         ),
@@ -155,67 +124,52 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
 
                         cursorColor: const Color(0xFF143DF4),
 
-                        onSubmitted: (value) {
+                        onSubmitted: LoopTouch.value(Cue.primary, (value) {
                           FocusScope.of(context).unfocus();
 
                           widget.onSubmitted?.call(value);
-                        },
+                        }),
 
                         readOnly: widget.onTap != null,
-                        onTap: widget.onTap,
+                        onTap: LoopTouch.bind(Cue.tap, widget.onTap),
 
                         textAlignVertical: TextAlignVertical.center,
 
-                        style: const TextStyle(
-                          fontSize: 15,
-                          color: Color(0xFF10143D),
-                        ),
+                        style: const TextStyle(fontSize: 15, color: Color(0xFF10143D)),
 
                         decoration: InputDecoration(
                           hintText: 'Search here',
 
-                          hintStyle: const TextStyle(
-                            fontSize: 15,
-                            color: Color(0xFF75849E),
-                          ),
+                          hintStyle: const TextStyle(fontSize: 15, color: Color(0xFF75849E)),
 
                           // Move text slightly towards the right
-                          contentPadding: EdgeInsets.only(
-                            left: searchWidth * 0.37,
-                          ),
+                          contentPadding: EdgeInsets.only(left: searchWidth * 0.37),
 
-                          suffixIcon: widget.controller != null &&
-                              widget.onTap == null
+                          suffixIcon: widget.controller != null && widget.onTap == null
                               ? ValueListenableBuilder<TextEditingValue>(
-                            valueListenable: widget.controller!,
+                                  valueListenable: widget.controller!,
 
-                            builder: (context, value, child) {
-                              if (value.text.isNotEmpty) {
-                                return IconButton(
-                                  tooltip: 'Clear search',
+                                  builder: (context, value, child) {
+                                    if (value.text.isNotEmpty) {
+                                      return IconButton(
+                                        tooltip: 'Clear search',
 
-                                  icon: const Icon(
-                                    Icons.close,
-                                    color: Color(0xFF143DF4),
-                                  ),
+                                        icon: const Icon(Icons.close, color: Color(0xFF143DF4)),
 
-                                  onPressed: () {
-                                    widget.controller!.clear();
-                                    widget.onChanged?.call('');
+                                        enableFeedback: false,
+                                        onPressed: LoopTouch.bind(Cue.tap, () {
+                                          widget.controller!.clear();
+                                          widget.onChanged?.call('');
+                                        }),
+                                      );
+                                    }
+
+                                    return _buildSearchIcon();
                                   },
-                                );
-                              }
-
-                              return _buildSearchIcon();
-                            },
-                          )
+                                )
                               : _buildSearchIcon(),
 
-                          suffixIconConstraints:
-                          const BoxConstraints(
-                            minWidth: 60,
-                            minHeight: 0,
-                          ),
+                          suffixIconConstraints: const BoxConstraints(minWidth: 60, minHeight: 0),
 
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
@@ -231,7 +185,6 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
               // ORIGINAL 3D CARTOON
               // COMPLETELY UNCHANGED
               // ==========================
-
               Positioned(
                 left: 1,
                 top: -79,
@@ -277,25 +230,12 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
 
-              colors: [
-                Color(0xFF4A8AFB),
-                Color(0xFF235FFF),
-                Color(0xFF1452F4),
-                Color(0xFF2380F9),
-              ],
+              colors: [Color(0xFF4A8AFB), Color(0xFF235FFF), Color(0xFF1452F4), Color(0xFF2380F9)],
 
-              stops: [
-                0.0,
-                0.30,
-                0.70,
-                1.0,
-              ],
+              stops: [0.0, 0.30, 0.70, 1.0],
             ),
 
-            border: Border.all(
-              color: const Color(0xFF83C4FF),
-              width: 1.5,
-            ),
+            border: Border.all(color: const Color(0xFF83C4FF), width: 1.5),
 
             boxShadow: const [
               BoxShadow(
@@ -305,11 +245,7 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
                 offset: Offset(0, 3),
               ),
 
-              BoxShadow(
-                color: Color(0x30143DF4),
-                blurRadius: 4,
-                offset: Offset(0, 2),
-              ),
+              BoxShadow(color: Color(0x30143DF4), blurRadius: 4, offset: Offset(0, 2)),
             ],
           ),
 
@@ -320,10 +256,7 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
               width: 27,
               height: 27,
 
-              colorFilter: const ColorFilter.mode(
-                Colors.white,
-                BlendMode.srcIn,
-              ),
+              colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
             ),
           ),
         ),

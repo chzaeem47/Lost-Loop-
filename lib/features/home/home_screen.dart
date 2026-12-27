@@ -1,9 +1,10 @@
+import 'package:semes_project/shared/loop_touch.dart';
+import 'package:semes_project/shared/widgets/app_feedback.dart';
 import 'package:semes_project/features/messaging/chat_screen.dart';
 import 'package:semes_project/features/search/search_screen.dart';
 import 'package:semes_project/features/search/recent_search_service.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart'
-    show CupertinoSliverRefreshControl, RefreshIndicatorMode;
+import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl, RefreshIndicatorMode;
 import 'package:semes_project/shared/widgets/custom_loader.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -19,7 +20,6 @@ import 'package:semes_project/shared/widgets/listing_filter_bar.dart';
 import 'package:semes_project/shared/widgets/set_location.dart';
 import 'package:semes_project/shared/widgets/weather_card.dart';
 
-
 class Home extends StatefulWidget {
   final void Function(String query, String? category)? onOpenSearch;
   const Home({super.key, this.onOpenSearch});
@@ -29,7 +29,6 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-
   final ListingService listingService = ListingService();
 
   late Stream<List<ListingModel>> listingsStream;
@@ -42,8 +41,9 @@ class _HomeState extends State<Home> {
   }
 
   Future<void> _refreshListings() async {
-    final fresh = await listingService.fetchAllListingsFromServer()
-        .timeout(const Duration(seconds: 20));
+    final fresh = await listingService.fetchAllListingsFromServer().timeout(
+      const Duration(seconds: 20),
+    );
     if (!mounted) return;
     setState(() => listingsStream = _watchAfterRefresh(fresh));
   }
@@ -57,28 +57,24 @@ class _HomeState extends State<Home> {
     try {
       // Both operations run concurrently. The refresh control remains visible
       // until both finish, even if one of them fails.
-      await Future.wait<void>([
-        _refreshListings(),
-        _refreshWeather(),
-      ]);
+      await Future.wait<void>([_refreshListings(), _refreshWeather()]);
     } catch (error) {
       debugPrint('LostLoop refresh failed: $error');
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text(
-          'Some data could not be refreshed. Check your connection and try again.',
-        )),
+      AppFeedback.warning(
+        context,
+        'Some data could not be refreshed. Check your connection and try again.',
       );
     }
   }
 
   Widget _buildRefreshLoader(
-      BuildContext context,
-      RefreshIndicatorMode mode,
-      double pulledExtent,
-      double triggerDistance,
-      double indicatorExtent,
-      ) {
+    BuildContext context,
+    RefreshIndicatorMode mode,
+    double pulledExtent,
+    double triggerDistance,
+    double indicatorExtent,
+  ) {
     if (mode == RefreshIndicatorMode.inactive || pulledExtent <= 0) {
       return const SizedBox.shrink();
     }
@@ -113,43 +109,34 @@ class _HomeState extends State<Home> {
       widget.onOpenSearch!(query, category);
       return;
     }
-    Navigator.push(context, MaterialPageRoute(builder: (_) => SearchScreen(initialQuery: query, initialCategory: category)));
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SearchScreen(initialQuery: query, initialCategory: category),
+      ),
+    );
   }
 
   Widget buildLatestListings() {
-
     return StreamBuilder<List<ListingModel>>(
-
       stream: listingsStream,
 
       builder: (context, snapshot) {
-
         // LOADING STATE
-        if (snapshot.connectionState == ConnectionState.waiting &&
-            !snapshot.hasData) {
-
+        if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
           return const Center(
-            child: Padding(
-                padding: EdgeInsets.all(30),
-                child: CustomLoader(size:100)
-            ),
+            child: Padding(padding: EdgeInsets.all(30), child: CustomLoader(size: 100)),
           );
         }
 
         // ERROR STATE
         if (snapshot.hasError) {
-
-          debugPrint(
-            'LISTINGS ERROR: ${snapshot.error}',
-          );
+          debugPrint('LISTINGS ERROR: ${snapshot.error}');
 
           return const Center(
             child: Padding(
               padding: EdgeInsets.all(20),
-              child: Text(
-                'Unable to load listings.',
-                style: TextStyle(color: Colors.red),
-              ),
+              child: Text('Unable to load listings.', style: TextStyle(color: Colors.red)),
             ),
           );
         }
@@ -159,18 +146,13 @@ class _HomeState extends State<Home> {
         // Apply the selected listing type before applying text search.
         final filteredListings = switch (_listingFilter) {
           ListingFilter.all => allListings,
-          ListingFilter.lost => allListings
-              .where((listing) => listing.type == 'lost')
-              .toList(),
-          ListingFilter.found => allListings
-              .where((listing) => listing.type == 'found')
-              .toList(),
+          ListingFilter.lost => allListings.where((listing) => listing.type == 'lost').toList(),
+          ListingFilter.found => allListings.where((listing) => listing.type == 'found').toList(),
         };
 
         final isSearching = _searchService.normalizeText(_query).isNotEmpty;
         final listings = isSearching
-            ? _searchService.searchListings(
-            listings: filteredListings, query: _query)
+            ? _searchService.searchListings(listings: filteredListings, query: _query)
             : filteredListings;
 
         if (isSearching && listings.isEmpty) {
@@ -182,10 +164,11 @@ class _HomeState extends State<Home> {
                 const SizedBox(height: 12),
                 const Text('No matching listings'),
                 TextButton(
-                  onPressed: () {
+                  style: const ButtonStyle(enableFeedback: false),
+                  onPressed: LoopTouch.bind(Cue.tap, () {
                     _searchController.clear();
                     _onSearchChanged('');
-                  },
+                  }),
                   child: const Text('Clear search'),
                 ),
               ],
@@ -215,11 +198,7 @@ class _HomeState extends State<Home> {
                     errorBuilder: (_, __, ___) => const SizedBox(
                       width: 150,
                       height: 100,
-                      child: Icon(
-                        Icons.inventory_2_outlined,
-                        size: 55,
-                        color: Color(0xFF143DF4),
-                      ),
+                      child: Icon(Icons.inventory_2_outlined, size: 55, color: Color(0xFF143DF4)),
                     ),
                   ),
                   const SizedBox(height: 5),
@@ -241,24 +220,20 @@ class _HomeState extends State<Home> {
 
         // DISPLAY REAL LISTINGS
         return ListView.separated(
-
           shrinkWrap: true,
 
           physics: const NeverScrollableScrollPhysics(),
 
           itemCount: listings.length,
 
-          separatorBuilder: (context, index) =>
-          const SizedBox(height: 14),
+          separatorBuilder: (context, index) => const SizedBox(height: 14),
 
           itemBuilder: (context, index) {
-
             final listing = listings[index];
 
             final bool isLost = listing.type == 'lost';
 
             return ItemCard(
-
               key: ValueKey(listing.id),
 
               title: listing.title,
@@ -269,32 +244,24 @@ class _HomeState extends State<Home> {
 
               location: listing.location,
 
-              date: '${listing.incidentDate.day}/'
+              date:
+                  '${listing.incidentDate.day}/'
                   '${listing.incidentDate.month}/'
                   '${listing.incidentDate.year}',
 
-              imagePath: listing.imageUrls.isNotEmpty
-                  ? listing.imageUrls.first
-                  : '',
+              imagePath: listing.imageUrls.isNotEmpty ? listing.imageUrls.first : '',
 
               status: isLost ? 'Missing' : 'Found',
 
               isLost: isLost,
 
               onTap: () {
-
                 Navigator.push(
                   context,
 
-                  MaterialPageRoute(
-                    builder: (context) => ListingDetails(
-                      listing: listing,
-                    ),
-                  ),
+                  MaterialPageRoute(builder: (context) => ListingDetails(listing: listing)),
                 );
               },
-
-              onSaveTap: () {},
 
               onMessageTap: () => openListingChat(context, listing),
             );
@@ -325,9 +292,7 @@ class _HomeState extends State<Home> {
       backgroundColor: AppbarWidget.background,
       appBar: const AppbarWidget(),
       body: CustomScrollView(
-        physics: const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics(),
-        ),
+        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           CupertinoSliverRefreshControl(
@@ -392,9 +357,13 @@ class _HomeState extends State<Home> {
                       final uid = FirebaseAuth.instance.currentUser?.uid;
                       if (uid == null) return;
                       try {
-                        await RecentSearchService.instance.save(uid, value, _searchService.normalizeText(value));
+                        await RecentSearchService.instance.save(
+                          uid,
+                          value,
+                          _searchService.normalizeText(value),
+                        );
                       } catch (_) {
-                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to save recent search')));
+                        if (mounted) AppFeedback.warning(context, 'Unable to save recent search.');
                       }
                     },
                   ),
@@ -451,7 +420,9 @@ class _HomeState extends State<Home> {
                                   onTap: () => openSearch(category: 'Keys'),
                                 ),
                               ),
-                              const SizedBox(width: 24), // Extra spacing to push 5th card completely off-screen
+                              const SizedBox(
+                                width: 24,
+                              ), // Extra spacing to push 5th card completely off-screen
                               SizedBox(
                                 width: cardWidth,
                                 child: ActionCard(
@@ -497,7 +468,7 @@ class _HomeState extends State<Home> {
                         ),
                       ),
                       GestureDetector(
-                        onTap: () => openSearch(query: _query),
+                        onTap: LoopTouch.bind(Cue.nav, () => openSearch(query: _query)),
                         child: Row(
                           children: [
                             Text(
@@ -523,9 +494,7 @@ class _HomeState extends State<Home> {
 
                 const SizedBox(height: 12),
                 Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: horizontalPadding,
-                  ),
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
                   child: ListingFilterBar(
                     height: 42,
                     selected: _listingFilter,
@@ -596,16 +565,8 @@ class _NearbyItemsButton extends StatelessWidget {
           ),
           border: Border.all(color: const Color(0xEFFFFFFF), width: 1.1),
           boxShadow: const [
-            BoxShadow(
-              color: Color(0x5082A9E8),
-              blurRadius: 7,
-              offset: Offset(0, 3),
-            ),
-            BoxShadow(
-              color: Color(0xB0FFFFFF),
-              blurRadius: 5,
-              offset: Offset(-2, -2),
-            ),
+            BoxShadow(color: Color(0x5082A9E8), blurRadius: 7, offset: Offset(0, 3)),
+            BoxShadow(color: Color(0xB0FFFFFF), blurRadius: 5, offset: Offset(-2, -2)),
           ],
         ),
         child: Material(
@@ -613,15 +574,16 @@ class _NearbyItemsButton extends StatelessWidget {
           borderRadius: radius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () {
-              // TODO: Show listings within 50–100 metres of the user's GPS position.
-            },
+            enableFeedback: false,
+            onTap: LoopTouch.bind(
+              Cue.tap,
+              () => AppFeedback.info(context, 'Nearby Items is not available yet.'),
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Row(
                 children: [
-                  const Icon(Icons.near_me_outlined,
-                      color: Color(0xFF143DF4), size: 21),
+                  const Icon(Icons.near_me_outlined, color: Color(0xFF143DF4), size: 21),
                   const SizedBox(width: 6),
                   Expanded(
                     child: FittedBox(
@@ -640,8 +602,7 @@ class _NearbyItemsButton extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 3),
-                  const Icon(Icons.chevron_right_rounded,
-                      color: Color(0xFF10143D), size: 18),
+                  const Icon(Icons.chevron_right_rounded, color: Color(0xFF10143D), size: 18),
                 ],
               ),
             ),

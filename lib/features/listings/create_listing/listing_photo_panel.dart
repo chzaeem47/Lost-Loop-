@@ -34,11 +34,7 @@ class _PhotoPanel extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           InteractiveViewer(child: _image(index, BoxFit.contain)),
-          Positioned(
-            top: 6,
-            right: 6,
-            child: _removeButton('Close', () => Navigator.pop(ctx)),
-          ),
+          Positioned(top: 6, right: 6, child: _removeButton('Close', () => Navigator.pop(ctx))),
         ],
       ),
     ),
@@ -46,9 +42,7 @@ class _PhotoPanel extends StatelessWidget {
 
   Widget _image(int i, BoxFit fit) {
     Widget fallback(BuildContext context, Object error, StackTrace? stack) =>
-        const Center(
-          child: Icon(Icons.broken_image_outlined, color: _muted, size: 30),
-        );
+        const Center(child: Icon(Icons.broken_image_outlined, color: _muted, size: 30));
     return i < urls.length
         ? Image.network(urls[i], fit: fit, errorBuilder: fallback)
         : Image.file(files[i - urls.length], fit: fit, errorBuilder: fallback);
@@ -62,16 +56,12 @@ class _PhotoPanel extends StatelessWidget {
       icon: const Icon(Icons.close_rounded, color: Colors.white, size: 19),
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-      onPressed: onTap,
+      enableFeedback: false,
+      onPressed: LoopTouch.bind(Cue.danger, onTap),
     ),
   );
 
-  Widget _source(
-      IconData icon,
-      String label,
-      VoidCallback action, {
-        bool light = false,
-      }) {
+  Widget _source(IconData icon, String label, VoidCallback action, {bool light = false}) {
     return Expanded(
       child: Material(
         color: light ? Colors.white : const Color(0xffeaf2ff),
@@ -81,7 +71,8 @@ class _PhotoPanel extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: busy ? null : action,
+          enableFeedback: false,
+          onTap: LoopTouch.bind(Cue.select, busy ? null : action),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
             child: Center(
@@ -121,9 +112,7 @@ class _PhotoPanel extends StatelessWidget {
         color: const Color(0xffdceaff),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.white, width: 1.5),
-        boxShadow: const [
-          BoxShadow(color: Color(0x226194d5), blurRadius: 5, offset: Offset(0, 2)),
-        ],
+        boxShadow: const [BoxShadow(color: Color(0x226194d5), blurRadius: 5, offset: Offset(0, 2))],
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -133,15 +122,14 @@ class _PhotoPanel extends StatelessWidget {
             label: 'Open photo ${index + 1}',
             button: true,
             child: GestureDetector(
-              onTap: busy ? null : () => _view(context, index),
+              onTap: LoopTouch.bind(Cue.tap, busy ? null : () => _view(context, index)),
               child: _image(index, BoxFit.cover),
             ),
           ),
           Positioned(
             top: 2,
             right: 2,
-            child: _removeButton('Remove photo ${index + 1}',
-                busy ? null : () => remove(index)),
+            child: _removeButton('Remove photo ${index + 1}', busy ? null : () => remove(index)),
           ),
         ],
       ),
@@ -161,23 +149,29 @@ class _PhotoPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  generating ? 'Drafting details' : count == 0
-                      ? 'Add item photos' : count == 2
-                      ? 'Photos ready' : 'Photo added',
-                  style: _type(20, weight: FontWeight.w700,)
-                      .copyWith(height: 1.12, letterSpacing: -.4),
+                  generating
+                      ? 'Drafting details'
+                      : count == 0
+                      ? 'Add item photos'
+                      : count == 2
+                      ? 'Photos ready'
+                      : 'Photo added',
+                  style: _type(
+                    20,
+                    weight: FontWeight.w700,
+                  ).copyWith(height: 1.12, letterSpacing: -.4),
                 ),
                 const SizedBox(height: 5),
                 if (count == 0)
-                  Text('Add up to 2 photos to draft details with AI.',
-                      style: _type(13, color: _muted).copyWith(height: 1.3))
+                  Text(
+                    'Add up to 2 photos to draft details with AI.',
+                    style: _type(13, color: _muted).copyWith(height: 1.3),
+                  )
                 else
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
-                    children: [
-                      for (int i = 0; i < count; i++) _thumbnail(context, i),
-                    ],
+                    children: [for (int i = 0; i < count; i++) _thumbnail(context, i)],
                   ),
                 const SizedBox(height: 7),
                 Container(
@@ -189,8 +183,7 @@ class _PhotoPanel extends StatelessWidget {
                   ),
                   child: Text(
                     '$count/2 photos',
-                    style: _type(12, weight: FontWeight.w700,
-                        color: count == 2 ? _green : _blue),
+                    style: _type(12, weight: FontWeight.w700, color: count == 2 ? _green : _blue),
                   ),
                 ),
               ],
@@ -243,10 +236,7 @@ class _PhotoPanel extends StatelessWidget {
           if (files.isNotEmpty) ...[
             const SizedBox(height: 12),
             if (generating) ...[
-              const LinearProgressIndicator(
-                color: _blue,
-                backgroundColor: Color(0xffd9e7ff),
-              ),
+              const LinearProgressIndicator(color: _blue, backgroundColor: Color(0xffd9e7ff)),
               Row(
                 children: [
                   Expanded(
@@ -256,8 +246,10 @@ class _PhotoPanel extends StatelessWidget {
                     ),
                   ),
                   TextButton(
-                    style: TextButton.styleFrom(foregroundColor: _blue),
-                    onPressed: cancel,
+                    style: TextButton.styleFrom(
+                      foregroundColor: _blue,
+                    ).copyWith(enableFeedback: false),
+                    onPressed: LoopTouch.bind(Cue.tap, cancel),
                     child: const Text('Cancel'),
                   ),
                 ],
@@ -289,21 +281,16 @@ class _PhotoPanel extends StatelessWidget {
               Row(
                 key: draftKey,
                 children: [
-                  const Icon(
-                    Icons.check_circle_rounded,
-                    color: _green,
-                    size: 18,
-                  ),
+                  const Icon(Icons.check_circle_rounded, color: _green, size: 18),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                      'AI draft added',
-                      style: _type(14, weight: FontWeight.w700),
-                    ),
+                    child: Text('AI draft added', style: _type(14, weight: FontWeight.w700)),
                   ),
                   TextButton(
-                    style: TextButton.styleFrom(foregroundColor: _blue),
-                    onPressed: busy ? null : undo,
+                    style: TextButton.styleFrom(
+                      foregroundColor: _blue,
+                    ).copyWith(enableFeedback: false),
+                    onPressed: LoopTouch.bind(Cue.tap, busy ? null : undo),
                     child: const Text('Undo'),
                   ),
                 ],
@@ -323,17 +310,10 @@ class _PhotoPanel extends StatelessWidget {
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 5,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                         child: Text(
                           f,
-                          style: _type(
-                            12,
-                            color: const Color(0xff183c92),
-                            weight: FontWeight.w600,
-                          ),
+                          style: _type(12, color: const Color(0xff183c92), weight: FontWeight.w600),
                         ),
                       ),
                     ),
@@ -362,8 +342,7 @@ class _SmartPhotoCloud extends StatefulWidget {
   State<_SmartPhotoCloud> createState() => _SmartPhotoCloudState();
 }
 
-class _SmartPhotoCloudState extends State<_SmartPhotoCloud>
-    with TickerProviderStateMixin {
+class _SmartPhotoCloudState extends State<_SmartPhotoCloud> with TickerProviderStateMixin {
   late final AnimationController _motion;
   late final AnimationController _wave;
   final _pending = <({ImageProvider image, double level})>[];
@@ -376,8 +355,7 @@ class _SmartPhotoCloudState extends State<_SmartPhotoCloud>
   // Keep the liquid unchanged throughout the flight, then animate it.
   double get _level {
     final start = _incoming == null ? 0.0 : .60;
-    final t = ((_motion.value - start) / (1 - start))
-        .clamp(0.0, 1.0).toDouble();
+    final t = ((_motion.value - start) / (1 - start)).clamp(0.0, 1.0).toDouble();
     return _from + (_to - _from) * Curves.easeInOutCubic.transform(t);
   }
 
@@ -390,10 +368,7 @@ class _SmartPhotoCloudState extends State<_SmartPhotoCloud>
       duration: const Duration(milliseconds: 3000),
       value: 1,
     )..addStatusListener(_onMotionStatus);
-    _wave = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    );
+    _wave = AnimationController(vsync: this, duration: const Duration(milliseconds: 2000));
   }
 
   @override
@@ -445,8 +420,7 @@ class _SmartPhotoCloudState extends State<_SmartPhotoCloud>
   }
 
   void _playNext() {
-    if (_reduceMotion || widget.deferFlight ||
-        _motion.isAnimating || _pending.isEmpty) return;
+    if (_reduceMotion || widget.deferFlight || _motion.isAnimating || _pending.isEmpty) return;
     final current = _level;
     final next = _pending.removeAt(0);
     _incoming = next.image;
@@ -466,8 +440,8 @@ class _SmartPhotoCloudState extends State<_SmartPhotoCloud>
   }
 
   void _syncWave() {
-    final active = !_reduceMotion &&
-        (widget.photos.length == 1 || widget.generating || _motion.isAnimating);
+    final active =
+        !_reduceMotion && (widget.photos.length == 1 || widget.generating || _motion.isAnimating);
     if (active && !_wave.isAnimating) {
       _wave.repeat(reverse: true);
     } else if (!active && _wave.isAnimating) {
@@ -494,8 +468,7 @@ class _SmartPhotoCloudState extends State<_SmartPhotoCloud>
     final h = constraints.maxHeight;
     final side = w * (.40 - .29 * travel);
     final centerX = w * (.25 + .25 * travel);
-    final centerY = h - w * .23
-        + (w * .48 - (h - w * .23)) * travel;
+    final centerY = h - w * .23 + (w * .48 - (h - w * .23)) * travel;
     return Positioned(
       left: centerX - side / 2,
       top: centerY - side / 2,
@@ -512,8 +485,7 @@ class _SmartPhotoCloudState extends State<_SmartPhotoCloud>
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: Colors.white, width: 2),
                 boxShadow: const [
-                  BoxShadow(color: Color(0x665499e1),
-                      blurRadius: 8, offset: Offset(0, 4)),
+                  BoxShadow(color: Color(0x665499e1), blurRadius: 8, offset: Offset(0, 4)),
                 ],
               ),
               clipBehavior: Clip.antiAlias,
@@ -521,9 +493,8 @@ class _SmartPhotoCloudState extends State<_SmartPhotoCloud>
                 image: _incoming!,
                 fit: BoxFit.cover,
                 gaplessPlayback: true,
-                errorBuilder: (_, __, ___) => const Center(
-                  child: Icon(Icons.photo_outlined, color: _blue, size: 20),
-                ),
+                errorBuilder: (_, __, ___) =>
+                    const Center(child: Icon(Icons.photo_outlined, color: _blue, size: 20)),
               ),
             ),
           ),
@@ -552,8 +523,7 @@ class _SmartPhotoCloudState extends State<_SmartPhotoCloud>
                 ),
               ),
             ),
-            if (_incoming != null && _motion.value < .60)
-              _flyingPhoto(constraints),
+            if (_incoming != null && _motion.value < .60) _flyingPhoto(constraints),
           ],
         ),
       ),
@@ -563,11 +533,7 @@ class _SmartPhotoCloudState extends State<_SmartPhotoCloud>
 
 /// Glossy layered cloud, clipped liquid and checkmark; vector at any density.
 class _PhotoCloudPainter extends CustomPainter {
-  const _PhotoCloudPainter({
-    required this.fill,
-    required this.phase,
-    required this.generating,
-  });
+  const _PhotoCloudPainter({required this.fill, required this.phase, required this.generating});
   final double fill;
   final double phase;
   final bool generating;
@@ -598,22 +564,28 @@ class _PhotoCloudPainter extends CustomPainter {
     canvas.drawOval(
       const Rect.fromLTWH(24, 109, 112, 10),
       Paint()
-        ..color = deep.withOpacity(.20)
+        ..color = deep.withValues(alpha: .20)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
     );
     if (generating) {
-      canvas.drawPath(cloud, Paint()
-        ..color = bright.withOpacity(.16 + phase * .23)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+      canvas.drawPath(
+        cloud,
+        Paint()
+          ..color = bright.withValues(alpha: .16 + phase * .23)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+      );
     }
     canvas.drawShadow(cloud, const Color(0xff3679c9), 5, false);
-    canvas.drawPath(cloud, Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Colors.white, Color(0xfff2faff), Color(0xffa6d1ff)],
-        stops: [0, .44, 1],
-      ).createShader(bounds));
+    canvas.drawPath(
+      cloud,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white, Color(0xfff2faff), Color(0xffa6d1ff)],
+          stops: [0, .44, 1],
+        ).createShader(bounds),
+    );
 
     // Fill rises from the base. It reflects selected photo count, not network bytes.
     canvas.save();
@@ -629,71 +601,108 @@ class _PhotoCloudPainter extends CustomPainter {
         ..lineTo(160, 132)
         ..lineTo(0, 132)
         ..close();
-      canvas.drawPath(liquid, Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [bright, deep, Color.lerp(const Color(0xff124be5), const Color(0xff18c990), greenMix)!],
-          stops: const [0, .55, 1],
-        ).createShader(Rect.fromLTRB(0, level - 12, 160, 125)));
+      canvas.drawPath(
+        liquid,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              bright,
+              deep,
+              Color.lerp(const Color(0xff124be5), const Color(0xff18c990), greenMix)!,
+            ],
+            stops: const [0, .55, 1],
+          ).createShader(Rect.fromLTRB(0, level - 12, 160, 125)),
+      );
       if (fill < .98) {
         final surface = Path()
           ..moveTo(0, level + offset)
           ..cubicTo(30, level - amplitude, 48, level + amplitude, 78, level - offset)
           ..cubicTo(108, level - amplitude, 131, level + amplitude, 160, level + offset);
-        canvas.drawPath(surface, Paint()
-          ..color = Colors.white.withOpacity(.93)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.8);
+        canvas.drawPath(
+          surface,
+          Paint()
+            ..color = Colors.white.withValues(alpha: .93)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.8,
+        );
       }
     }
     // Glass specular highlights, clipped to the same silhouette.
-    canvas.drawPath(cloud, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 10
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Colors.white.withOpacity(.8), Colors.white.withOpacity(.04), edge.withOpacity(.45)],
-        stops: const [0, .55, 1],
-      ).createShader(bounds));
-    canvas.drawOval(const Rect.fromLTWH(43, 22, 44, 16), Paint()
-      ..color = Colors.white.withOpacity(.55)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    canvas.drawPath(
+      cloud,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 10
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: .8),
+            Colors.white.withValues(alpha: .04),
+            edge.withValues(alpha: .45),
+          ],
+          stops: const [0, .55, 1],
+        ).createShader(bounds),
+    );
+    canvas.drawOval(
+      const Rect.fromLTWH(43, 22, 44, 16),
+      Paint()
+        ..color = Colors.white.withValues(alpha: .55)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
     canvas.restore();
 
-    canvas.drawPath(cloud, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Colors.white, edge, Colors.white],
-      ).createShader(bounds));
+    canvas.drawPath(
+      cloud,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white, edge, Colors.white],
+        ).createShader(bounds),
+    );
 
     final check = fill >= .97;
     final glyph = check
-        ? (Path()..moveTo(58, 65)..lineTo(73, 80)..lineTo(102, 52))
-        : (Path()..moveTo(80, 86)..lineTo(80, 47)
-      ..moveTo(64, 62)..lineTo(80, 46)..lineTo(96, 62));
+        ? (Path()
+            ..moveTo(58, 65)
+            ..lineTo(73, 80)
+            ..lineTo(102, 52))
+        : (Path()
+            ..moveTo(80, 86)
+            ..lineTo(80, 47)
+            ..moveTo(64, 62)
+            ..lineTo(80, 46)
+            ..lineTo(96, 62));
     final glyphColor = check ? Colors.white : const Color(0xff1758ed);
-    canvas.drawPath(glyph, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 10
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = check ? const Color(0x5520ad82) : const Color(0xccffffff));
-    canvas.drawPath(glyph, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6.5
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = glyphColor);
+    canvas.drawPath(
+      glyph,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 10
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = check ? const Color(0x5520ad82) : const Color(0xccffffff),
+    );
+    canvas.drawPath(
+      glyph,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6.5
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = glyphColor,
+    );
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _PhotoCloudPainter oldDelegate) =>
-      oldDelegate.fill != fill || oldDelegate.phase != phase ||
-          oldDelegate.generating != generating;
+      oldDelegate.fill != fill ||
+      oldDelegate.phase != phase ||
+      oldDelegate.generating != generating;
 }

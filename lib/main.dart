@@ -1,3 +1,4 @@
+import 'package:semes_project/shared/loop_touch.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -11,48 +12,33 @@ import 'package:semes_project/services/match_push.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  LoopTouch.init();
 
-  if (!kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.android) {
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     try {
       await FirebaseAppCheck.instance.activate(
-        androidProvider: kDebugMode
-            ? AndroidProvider.debug
-            : AndroidProvider.playIntegrity,
+        androidProvider: kDebugMode ? AndroidProvider.debug : AndroidProvider.playIntegrity,
       );
 
       if (kDebugMode) {
-        debugPrint(
-          'LostLoop App Check debug provider activated',
-        );
+        debugPrint('LostLoop App Check debug provider activated');
       }
     } catch (error) {
-      final reason = error is FirebaseException
-          ? error.code
-          : error.runtimeType;
+      final reason = error is FirebaseException ? error.code : error.runtimeType;
 
-      debugPrint(
-        'LostLoop App Check activation failed ($reason)',
-      );
+      debugPrint('LostLoop App Check activation failed ($reason)');
     }
   }
 
   await GoogleSignIn.instance.initialize();
 
-  runApp(
-    const ProviderScope(
-      child: LostLoop(),
-    ),
-  );
+  runApp(const ProviderScope(child: LostLoop()));
 
   // Start the notification service after the first frame.
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    debugPrint(
-      'LostLoop match push enabled: ${MatchPush.enabled}',
-    );
+    debugPrint('LostLoop match push enabled: ${MatchPush.enabled}');
 
     MatchPush.start();
   });

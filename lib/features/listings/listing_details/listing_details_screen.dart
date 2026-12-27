@@ -1,6 +1,6 @@
+import 'package:semes_project/shared/loop_touch.dart';
 import 'dart:ui' show ImageFilter;
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +11,7 @@ import 'package:semes_project/features/listings/listing_service.dart';
 import 'package:semes_project/features/messaging/chat_screen.dart';
 
 import '../../../shared/widgets/custom_loader.dart';
+import '../../../shared/widgets/app_feedback.dart';
 
 class ListingDetails extends StatefulWidget {
   final ListingModel listing;
@@ -54,46 +55,39 @@ class _ListingDetailsState extends State<ListingDetails> {
     });
   }
 
-  TextStyle _text(double size, {Color color = _navy,
-      FontWeight weight = FontWeight.w600, double height = 1.25}) =>
-      GoogleFonts.ibmPlexSans(
-        color: color,
-        fontSize: size,
-        fontWeight: weight,
-        height: height,
-      );
+  TextStyle _text(
+    double size, {
+    Color color = _navy,
+    FontWeight weight = FontWeight.w600,
+    double height = 1.25,
+  }) => GoogleFonts.ibmPlexSans(color: color, fontSize: size, fontWeight: weight, height: height);
 
-  BoxDecoration _glass({double radius = 22, bool raised = true}) =>
-      BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFF1F7FF), _background, Color(0xFFD7E6FC)],
-          stops: [0, .49, 1],
-        ),
-        border: Border.all(color: const Color(0xFFF7FBFF), width: 1.5),
-        boxShadow: raised ? const [
-          BoxShadow(
-            color: Color(0x6582A9E8),
-            blurRadius: 13,
-            spreadRadius: -2,
-            offset: Offset(3, 7),
-          ),
-          BoxShadow(
-            color: Color(0xB0FFFFFF),
-            blurRadius: 8,
-            spreadRadius: -1,
-            offset: Offset(-3, -3),
-          ),
-        ] : null,
-      );
-
-  void _notice(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message, softWrap: true)),
-    );
-  }
+  BoxDecoration _glass({double radius = 22, bool raised = true}) => BoxDecoration(
+    borderRadius: BorderRadius.circular(radius),
+    gradient: const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFFF1F7FF), _background, Color(0xFFD7E6FC)],
+      stops: [0, .49, 1],
+    ),
+    border: Border.all(color: const Color(0xFFF7FBFF), width: 1.5),
+    boxShadow: raised
+        ? const [
+            BoxShadow(
+              color: Color(0x6582A9E8),
+              blurRadius: 13,
+              spreadRadius: -2,
+              offset: Offset(3, 7),
+            ),
+            BoxShadow(
+              color: Color(0xB0FFFFFF),
+              blurRadius: 8,
+              spreadRadius: -1,
+              offset: Offset(-3, -3),
+            ),
+          ]
+        : null,
+  );
 
   Widget _unavailable(String message, {bool retry = false}) {
     return SafeArea(
@@ -109,11 +103,13 @@ class _ListingDetailsState extends State<ListingDetails> {
               const SizedBox(height: 16),
               if (retry)
                 ElevatedButton(
-                  onPressed: _retryLoading,
+                  style: const ButtonStyle(enableFeedback: false),
+                  onPressed: LoopTouch.bind(Cue.tap, _retryLoading),
                   child: const Text('Try Again'),
                 ),
               TextButton(
-                onPressed: () => Navigator.maybePop(context),
+                style: const ButtonStyle(enableFeedback: false),
+                onPressed: LoopTouch.bind(Cue.nav, () => Navigator.maybePop(context)),
                 child: const Text('Go Back'),
               ),
             ],
@@ -125,9 +121,7 @@ class _ListingDetailsState extends State<ListingDetails> {
 
   Widget _imagePlaceholder() => const ColoredBox(
     color: Color(0xFFDCE9FB),
-    child: Center(
-      child: Icon(Icons.image_not_supported_outlined, size: 62, color: _muted),
-    ),
+    child: Center(child: Icon(Icons.image_not_supported_outlined, size: 62, color: _muted)),
   );
 
   Widget _networkImage(String url, {BoxFit fit = BoxFit.cover}) {
@@ -152,17 +146,12 @@ class _ListingDetailsState extends State<ListingDetails> {
       MaterialPageRoute<void>(
         builder: (context) => Scaffold(
           backgroundColor: Colors.black,
-          appBar: AppBar(
-            backgroundColor: Colors.black,
-            foregroundColor: Colors.white,
-          ),
+          appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
           body: Center(
             child: InteractiveViewer(
               minScale: 1,
               maxScale: 5,
-              child: SizedBox.expand(
-                child: _networkImage(url, fit: BoxFit.contain),
-              ),
+              child: SizedBox.expand(child: _networkImage(url, fit: BoxFit.contain)),
             ),
           ),
         ),
@@ -178,10 +167,7 @@ class _ListingDetailsState extends State<ListingDetails> {
     return DecoratedBox(
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(color: Color(0x320D2048), blurRadius: 10,
-              offset: Offset(0, 4)),
-        ],
+        boxShadow: [BoxShadow(color: Color(0x320D2048), blurRadius: 10, offset: Offset(0, 4))],
       ),
       child: ClipOval(
         child: BackdropFilter(
@@ -200,7 +186,8 @@ class _ListingDetailsState extends State<ListingDetails> {
               ),
               child: IconButton(
                 tooltip: tooltip,
-                onPressed: onPressed,
+                enableFeedback: false,
+                onPressed: LoopTouch.bind(Cue.nav, onPressed),
                 icon: Icon(icon, color: _navy, size: 23),
                 constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                 padding: EdgeInsets.zero,
@@ -215,12 +202,16 @@ class _ListingDetailsState extends State<ListingDetails> {
   Widget _statusRibbon(ListingModel listing) {
     final resolved = listing.status == 'resolved';
     final lost = listing.type == 'lost';
-    final label = resolved ? 'Resolved' : lost ? 'Lost' : 'Found';
+    final label = resolved
+        ? 'Resolved'
+        : lost
+        ? 'Lost'
+        : 'Found';
     final colors = resolved
         ? const [Color(0xFF388B61), Color(0xFF206F4B)]
         : lost
-            ? const [Color(0xFFFF5C65), Color(0xFFD91B37)]
-            : const [Color(0xFF4AD69B), Color(0xFF09875B)];
+        ? const [Color(0xFFFF5C65), Color(0xFFD91B37)]
+        : const [Color(0xFF4AD69B), Color(0xFF09875B)];
 
     return ClipPath(
       clipper: const _DetailsRibbonClipper(),
@@ -237,8 +228,11 @@ class _ListingDetailsState extends State<ListingDetails> {
           child: Text(
             label,
             softWrap: true,
-            style: _text(15, color: Colors.white, weight: FontWeight.w700)
-                .copyWith(fontStyle: FontStyle.italic),
+            style: _text(
+              15,
+              color: Colors.white,
+              weight: FontWeight.w700,
+            ).copyWith(fontStyle: FontStyle.italic),
           ),
         ),
       ),
@@ -269,13 +263,16 @@ class _ListingDetailsState extends State<ListingDetails> {
                 setState(() => _imageIndex = index);
               },
               itemBuilder: (context, index) => GestureDetector(
-                onTap: () => _viewFullImage(images[index]),
+                onTap: LoopTouch.bind(Cue.tap, () => _viewFullImage(images[index])),
                 child: _networkImage(images[index]),
               ),
             ),
           // Contrast for the status bar without a separate app bar.
           const Positioned(
-            top: 0, left: 0, right: 0, height: 110,
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 110,
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -304,20 +301,19 @@ class _ListingDetailsState extends State<ListingDetails> {
               icon: Icons.bookmark_border_rounded,
               tooltip: 'Saved items',
               // The supplied project does not have a saved-item service yet.
-              onPressed: () => _notice('Saved Items is not implemented yet.'),
+              onPressed: () => AppFeedback.info(context, 'Saved Items is not available yet.'),
             ),
           ),
           Positioned(
-            left: 15, bottom: 36,
+            left: 15,
+            bottom: 36,
             right: images.isEmpty ? 15 : 78,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: _statusRibbon(listing),
-            ),
+            child: Align(alignment: Alignment.centerLeft, child: _statusRibbon(listing)),
           ),
           if (images.isNotEmpty)
             Positioned(
-              right: 16, bottom: 38,
+              right: 16,
+              bottom: 38,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
@@ -345,9 +341,11 @@ class _ListingDetailsState extends State<ListingDetails> {
           const Icon(Icons.layers_outlined, size: 19, color: _blue),
           const SizedBox(width: 5),
           Flexible(
-            child: Text(value.trim().isEmpty ? 'Other' : value.trim(),
-                softWrap: true,
-                style: _text(13, color: _blue, weight: FontWeight.w700)),
+            child: Text(
+              value.trim().isEmpty ? 'Other' : value.trim(),
+              softWrap: true,
+              style: _text(13, color: _blue, weight: FontWeight.w700),
+            ),
           ),
         ],
       ),
@@ -367,15 +365,10 @@ class _ListingDetailsState extends State<ListingDetails> {
       decoration: _glass(radius: 25),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          if (constraints.maxWidth < 250 ||
-              MediaQuery.textScalerOf(context).scale(24) > 32) {
+          if (constraints.maxWidth < 250 || MediaQuery.textScalerOf(context).scale(24) > 32) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                title,
-                const SizedBox(height: 10),
-                _category(listing.category),
-              ],
+              children: [title, const SizedBox(height: 10), _category(listing.category)],
             );
           }
           return Row(
@@ -393,9 +386,7 @@ class _ListingDetailsState extends State<ListingDetails> {
     );
   }
 
-  Widget _infoRow(IconData icon, String label, String value, {
-    VoidCallback? onTap,
-  }) {
+  Widget _infoRow(IconData icon, String label, String value, {VoidCallback? onTap}) {
     final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 12),
       child: Row(
@@ -413,8 +404,11 @@ class _ListingDetailsState extends State<ListingDetails> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, softWrap: true,
-                    style: _text(13, color: _muted, weight: FontWeight.w500)),
+                Text(
+                  label,
+                  softWrap: true,
+                  style: _text(13, color: _muted, weight: FontWeight.w500),
+                ),
                 const SizedBox(height: 3),
                 Text(
                   value.trim().isEmpty ? 'Not specified' : value,
@@ -440,7 +434,8 @@ class _ListingDetailsState extends State<ListingDetails> {
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(15),
-        onTap: onTap,
+        enableFeedback: false,
+        onTap: LoopTouch.bind(Cue.tap, onTap),
         child: content,
       ),
     );
@@ -448,35 +443,44 @@ class _ListingDetailsState extends State<ListingDetails> {
 
   Future<void> _showLocation(String location) async {
     if (location.trim().isEmpty) return;
-    final copy = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: _background,
-        title: Text('Location', style: _text(20, weight: FontWeight.w700)),
-        content: SingleChildScrollView(
-          child: SelectableText(location, style: _text(16)),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false),
-              child: const Text('Close')),
-          TextButton(onPressed: () => Navigator.pop(context, true),
-              child: const Text('Copy')),
-        ],
+    final copy = await AppFeedback.custom<bool>(
+      context,
+      builder: (dialogContext) => GlossyFeedbackDialog(
+        title: 'Location',
+        tone: FeedbackTone.info,
+        icon: Icons.place_outlined,
+        content: SelectableText(location, style: _text(16), textAlign: TextAlign.center),
+        confirmLabel: 'Copy',
+        cancelLabel: 'Close',
+        onConfirm: () => Navigator.pop(dialogContext, true),
+        onCancel: () => Navigator.pop(dialogContext, false),
       ),
     );
     if (copy != true || !mounted) return;
     try {
       await Clipboard.setData(ClipboardData(text: location));
-      if (mounted) _notice('Location copied.');
+      if (mounted) AppFeedback.success(context, 'Location copied.');
     } catch (_) {
-      if (mounted) _notice('Could not copy the location.');
+      if (mounted) AppFeedback.error(context, 'Could not copy the location.');
     }
   }
 
   String _formatDate(DateTime? date) {
     if (date == null) return 'Not available';
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     final local = date.toLocal();
     return '${local.day.toString().padLeft(2, '0')} '
         '${months[local.month - 1]} ${local.year}';
@@ -494,15 +498,17 @@ class _ListingDetailsState extends State<ListingDetails> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _infoRow(Icons.location_on_outlined, 'Location', listing.location,
-              onTap: listing.location.trim().isEmpty
-                  ? null : () => _showLocation(listing.location)),
+          _infoRow(
+            Icons.location_on_outlined,
+            'Location',
+            listing.location,
+            onTap: listing.location.trim().isEmpty ? null : () => _showLocation(listing.location),
+          ),
           divider,
           // Description replaces the incident-date row and is never truncated.
           _infoRow(Icons.notes_rounded, 'Description', listing.description),
           divider,
-          _infoRow(Icons.calendar_month_outlined, 'Date Posted',
-              _formatDate(listing.createdAt)),
+          _infoRow(Icons.calendar_month_outlined, 'Date Posted', _formatDate(listing.createdAt)),
         ],
       ),
     );
@@ -519,8 +525,10 @@ class _ListingDetailsState extends State<ListingDetails> {
         padding: const EdgeInsets.all(14),
         decoration: _glass(radius: 25, raised: false),
         child: Text(
-          own ? 'This is your listing'
-              : resolved ? 'This listing has been resolved'
+          own
+              ? 'This is your listing'
+              : resolved
+              ? 'This listing has been resolved'
               : 'This listing is no longer active',
           textAlign: TextAlign.center,
           softWrap: true,
@@ -542,22 +550,26 @@ class _ListingDetailsState extends State<ListingDetails> {
         ),
         border: Border.all(color: const Color(0xFFF1FAFF), width: 2),
         boxShadow: const [
-          BoxShadow(color: Color(0x651B79ED), blurRadius: 13,
-              spreadRadius: -2, offset: Offset(0, 6)),
+          BoxShadow(
+            color: Color(0x651B79ED),
+            blurRadius: 13,
+            spreadRadius: -2,
+            offset: Offset(0, 6),
+          ),
         ],
       ),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           borderRadius: radius,
-          onTap: () => openListingChat(context, listing),
+          enableFeedback: false,
+          onTap: LoopTouch.bind(Cue.nav, () => openListingChat(context, listing)),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.chat_bubble_outline_rounded,
-                    color: Colors.white, size: 23),
+                const Icon(Icons.chat_bubble_outline_rounded, color: Colors.white, size: 23),
                 const SizedBox(width: 12),
                 Flexible(
                   child: Text(
@@ -580,8 +592,7 @@ class _ListingDetailsState extends State<ListingDetails> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth.clamp(0.0, 560.0).toDouble();
-        final heroHeight = (width * .88 + topInset * .25)
-            .clamp(250.0, 420.0).toDouble();
+        final heroHeight = (width * .88 + topInset * .25).clamp(250.0, 420.0).toDouble();
         const overlap = 25.0;
 
         return Column(
@@ -596,7 +607,9 @@ class _ListingDetailsState extends State<ListingDetails> {
                         child: Stack(
                           children: [
                             Positioned(
-                              top: 0, left: 0, right: 0,
+                              top: 0,
+                              left: 0,
+                              right: 0,
                               child: _gallery(listing, heroHeight, topInset),
                             ),
                             Column(
@@ -623,7 +636,10 @@ class _ListingDetailsState extends State<ListingDetails> {
                   // Keep the status icons legible even when scrolling long text.
                   if (topInset > 0)
                     Positioned(
-                      top: 0, left: 0, right: 0, height: topInset,
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: topInset,
                       child: IgnorePointer(
                         child: ColoredBox(color: Colors.black.withValues(alpha: .22)),
                       ),
@@ -662,11 +678,9 @@ class _ListingDetailsState extends State<ListingDetails> {
             if (kDebugMode) {
               debugPrint('LISTING DETAILS ERROR: ${error.runtimeType}');
             }
-            final denied = error is FirebaseException &&
-                error.code == 'permission-denied';
+            final denied = error is FirebaseException && error.code == 'permission-denied';
             return _unavailable(
-              denied ? 'This listing is no longer accessible.'
-                  : 'Unable to load this listing.',
+              denied ? 'This listing is no longer accessible.' : 'Unable to load this listing.',
               retry: true,
             );
           }

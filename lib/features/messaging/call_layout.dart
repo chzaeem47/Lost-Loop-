@@ -1,3 +1,4 @@
+import 'package:semes_project/shared/loop_touch.dart';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
@@ -76,18 +77,11 @@ class _LoopCallLayoutState extends State<LoopCallLayout> {
 
   Widget _portrait() => LayoutBuilder(
     builder: (context, b) {
-      final side = math.min(
-        220.0,
-        math.min(b.maxWidth * .56, b.maxHeight * .83),
-      );
+      final side = math.min(220.0, math.min(b.maxWidth * .56, b.maxHeight * .83));
       final fallback = ColoredBox(
         color: const Color(0xffe1ecff),
         child: Center(
-          child: Icon(
-            Icons.person_rounded,
-            size: side * .64,
-            color: const Color(0xff4c77dc),
-          ),
+          child: Icon(Icons.person_rounded, size: side * .64, color: const Color(0xff4c77dc)),
         ),
       );
       final pip = math.min(96.0, math.min(b.maxWidth * .26, b.maxHeight * .47));
@@ -101,13 +95,7 @@ class _LoopCallLayoutState extends State<LoopCallLayout> {
                 height: side,
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0x451b61ff),
-                      blurRadius: 46,
-                      spreadRadius: 6,
-                    ),
-                  ],
+                  boxShadow: [BoxShadow(color: Color(0x451b61ff), blurRadius: 46, spreadRadius: 6)],
                 ),
                 child: ClipOval(
                   child: widget.photo.isEmpty
@@ -128,11 +116,7 @@ class _LoopCallLayoutState extends State<LoopCallLayout> {
               bottom: 9,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
-                child: SizedBox(
-                  width: pip,
-                  height: pip * 1.34,
-                  child: widget.selfView,
-                ),
+                child: SizedBox(width: pip, height: pip * 1.34, child: widget.selfView),
               ),
             ),
         ],
@@ -157,7 +141,7 @@ class _LoopCallLayoutState extends State<LoopCallLayout> {
           Semantics(
             button: true,
             enabled: action != null,
-            onTap: action,
+            onTap: LoopTouch.bind(fill == _red ? Cue.danger : Cue.call, action),
             label: hint ?? title,
             child: ExcludeSemantics(
               child: Material(
@@ -165,14 +149,13 @@ class _LoopCallLayoutState extends State<LoopCallLayout> {
                 shape: CircleBorder(
                   side: BorderSide(
                     width: 1,
-                    color: Colors.white.withValues(
-                      alpha: selected || fill != null ? 0.20 : .07,
-                    ),
+                    color: Colors.white.withValues(alpha: selected || fill != null ? 0.20 : .07),
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: action,
+                  enableFeedback: false,
+                  onTap: LoopTouch.bind(fill == _red ? Cue.danger : Cue.call, action),
                   child: SizedBox.square(
                     dimension: d,
                     child: Icon(icon, color: color, size: d * .41),
@@ -191,9 +174,7 @@ class _LoopCallLayoutState extends State<LoopCallLayout> {
                 maxLines: 1,
                 style: TextStyle(
                   fontSize: (d * .20).clamp(12.0, 15.0),
-                  color: action == null
-                      ? const Color(0xffc2cde3)
-                      : Colors.white,
+                  color: action == null ? const Color(0xffc2cde3) : Colors.white,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -206,19 +187,11 @@ class _LoopCallLayoutState extends State<LoopCallLayout> {
 
   Widget _tray(double w, double h) {
     final compact = h < 580;
-    final d = math.min(
-      74.0,
-      math.min(w * .215, (h * (compact ? 0.126 : .094)).clamp(46.0, 76.0)),
-    );
+    final d = math.min(74.0, math.min(w * .215, (h * (compact ? 0.126 : .094)).clamp(46.0, 76.0)));
     final row1 = <Widget>[], row2 = <Widget>[];
     if (widget.incoming) {
       row1.addAll([
-        _button(
-          d * .84,
-          'Message',
-          Icons.chat_bubble_rounded,
-          widget.onMessage,
-        ),
+        _button(d * .84, 'Message', Icons.chat_bubble_rounded, widget.onMessage),
         _button(d * .84, 'Remind Me', Icons.alarm_rounded, widget.onRemind),
       ]);
       row2.addAll([
@@ -274,13 +247,7 @@ class _LoopCallLayoutState extends State<LoopCallLayout> {
           more ? Icons.arrow_back_rounded : Icons.more_horiz_rounded,
           () => setState(() => more = !more),
         ),
-        _button(
-          d,
-          'Share',
-          Icons.screen_share_outlined,
-          null,
-          hint: 'Screen sharing unavailable',
-        ),
+        _button(d, 'Share', Icons.screen_share_outlined, null, hint: 'Screen sharing unavailable'),
         _button(d, 'End', Icons.call_end_rounded, widget.onEnd, fill: _red),
       ]);
     }
@@ -290,10 +257,7 @@ class _LoopCallLayoutState extends State<LoopCallLayout> {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: 8,
-            vertical: compact ? 10 : 20,
-          ),
+          padding: EdgeInsets.symmetric(horizontal: 8, vertical: compact ? 10 : 20),
           decoration: BoxDecoration(
             borderRadius: radius,
             border: Border.all(color: const Color(0x30dce9ff)),
@@ -363,10 +327,7 @@ class _LoopCallLayoutState extends State<LoopCallLayout> {
               final width = math.min(440.0, b.maxWidth - gap * 2);
               Widget controls(double maxWidth) => FittedBox(
                 fit: BoxFit.scaleDown,
-                child: SizedBox(
-                  width: maxWidth,
-                  child: _tray(maxWidth, available),
-                ),
+                child: SizedBox(width: maxWidth, child: _tray(maxWidth, available)),
               );
               final identity = Column(
                 children: [
@@ -383,11 +344,7 @@ class _LoopCallLayoutState extends State<LoopCallLayout> {
                           Expanded(child: identity),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: Center(
-                              child: controls(
-                                math.min(width, b.maxWidth * .48),
-                              ),
-                            ),
+                            child: Center(child: controls(math.min(width, b.maxWidth * .48))),
                           ),
                         ],
                       )

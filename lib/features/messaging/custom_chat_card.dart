@@ -1,3 +1,4 @@
+import 'package:semes_project/shared/loop_touch.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -43,17 +44,10 @@ class CustomChatCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
       constraints: const BoxConstraints(minWidth: 19, minHeight: 19),
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(40),
-      ),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(40)),
       child: Text(
         n > 99 ? '99+' : '$n',
-        style: const TextStyle(
-          fontSize: 11,
-          color: Colors.white,
-          fontWeight: FontWeight.bold,
-        ),
+        style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
       ),
     ),
   );
@@ -82,21 +76,10 @@ class CustomChatCard extends StatelessWidget {
               ? const [Color(0xFFEAF3FF), Color(0xFFDCEAFF)]
               : const [Color(0xFFF5F9FF), Color(0xFFF0F6FF), Color(0xFFEAF2FD)],
         ),
-        border: Border.all(
-          color: unread ? const Color(0xFFA9CBFF) : Colors.white,
-          width: 1.2,
-        ),
+        border: Border.all(color: unread ? const Color(0xFFA9CBFF) : Colors.white, width: 1.2),
         boxShadow: const [
-          BoxShadow(
-            color: Color(0x3082A9E8),
-            blurRadius: 8,
-            offset: Offset(0, 3),
-          ),
-          BoxShadow(
-            color: Color(0x80FFFFFF),
-            blurRadius: 4,
-            offset: Offset(-1, -2),
-          ),
+          BoxShadow(color: Color(0x3082A9E8), blurRadius: 8, offset: Offset(0, 3)),
+          BoxShadow(color: Color(0x80FFFFFF), blurRadius: 4, offset: Offset(-1, -2)),
         ],
       ),
       child: Material(
@@ -105,8 +88,9 @@ class CustomChatCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           borderRadius: radius,
-          onTap: onTap,
-          onLongPress: onLongPress,
+          enableFeedback: false,
+          onTap: LoopTouch.bind(Cue.nav, onTap),
+          onLongPress: LoopTouch.bind(Cue.select, onLongPress),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: horizontalPadding,
@@ -146,9 +130,7 @@ class CustomChatCard extends StatelessWidget {
                               style: GoogleFonts.ibmPlexSans(
                                 fontSize: timeSize,
                                 color: unread ? _blue : _muted,
-                                fontWeight: unread
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
+                                fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
                               ),
                             ),
                           ),
@@ -159,9 +141,7 @@ class CustomChatCard extends StatelessWidget {
                         children: [
                           if (callRow) ...[
                             Icon(
-                              redCall
-                                  ? Icons.call_missed_rounded
-                                  : Icons.phone_in_talk_rounded,
+                              redCall ? Icons.call_missed_rounded : Icons.phone_in_talk_rounded,
                               size: 16,
                               color: redCall ? const Color(0xffD42040) : _blue,
                             ),
@@ -178,12 +158,8 @@ class CustomChatCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.ibmPlexSans(
                                 fontSize: messageSize,
-                                color: redCall
-                                    ? const Color(0xffD42040)
-                                    : _muted,
-                                fontWeight: unread
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
+                                color: redCall ? const Color(0xffD42040) : _muted,
+                                fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
                               ),
                             ),
                           ),
@@ -214,11 +190,7 @@ class CustomChatCard extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              badge(
-                                missed,
-                                const Color(0xffD42040),
-                                'missed calls',
-                              ),
+                              badge(missed, const Color(0xffD42040), 'missed calls'),
                             ],
                           ),
                         ),
@@ -252,12 +224,7 @@ class _MessageStatusIcon extends StatelessWidget {
           semanticLabel: 'Sending',
         );
       case ChatMessageStatus.sent:
-        return const Icon(
-          Icons.done_rounded,
-          size: 16,
-          color: _navy,
-          semanticLabel: 'Sent',
-        );
+        return const Icon(Icons.done_rounded, size: 16, color: _navy, semanticLabel: 'Sent');
       case ChatMessageStatus.delivered:
         return const Icon(
           Icons.done_all_rounded,
@@ -266,12 +233,7 @@ class _MessageStatusIcon extends StatelessWidget {
           semanticLabel: 'Delivered',
         );
       case ChatMessageStatus.seen:
-        return const Icon(
-          Icons.done_all_rounded,
-          size: 17,
-          color: _blue,
-          semanticLabel: 'Seen',
-        );
+        return const Icon(Icons.done_all_rounded, size: 17, color: _blue, semanticLabel: 'Seen');
     }
   }
 }
@@ -301,12 +263,11 @@ class ChatCardAvatar extends StatelessWidget {
           child: value.isEmpty
               ? fallback
               : Image.network(
-            value,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => fallback,
-            frameBuilder: (_, child, frame, sync) =>
-            sync || frame != null ? child : fallback,
-          ),
+                  value,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => fallback,
+                  frameBuilder: (_, child, frame, sync) => sync || frame != null ? child : fallback,
+                ),
         ),
       ),
     );

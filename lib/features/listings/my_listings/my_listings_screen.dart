@@ -1,3 +1,5 @@
+import 'package:semes_project/shared/loop_touch.dart';
+import 'package:semes_project/shared/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:semes_project/shared/widgets/custom_app_bar.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,7 +18,6 @@ class MyListings extends StatefulWidget {
 }
 
 class _MyListingsState extends State<MyListings> {
-
   static const Color primaryColor = Color(0xFF10143D);
   static const Color secondaryColor = Color(0xFF143DF4);
 
@@ -24,7 +25,8 @@ class _MyListingsState extends State<MyListings> {
   static const Color muted = Color(0xFF52617D);
   static const Color resolvedColor = Color(0xFF15966B);
   static const LinearGradient activeGradient = LinearGradient(
-    begin: Alignment.topLeft, end: Alignment.bottomRight,
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
     colors: [Color(0xFF2D99FF), Color(0xFF125AF4), Color(0xFF00B4E8)],
     stops: [0, .52, 1],
   );
@@ -48,59 +50,31 @@ class _MyListingsState extends State<MyListings> {
       listingsStream = listingService.getMyListings();
     });
   }
+
   final Set<String> busyListingIds = {};
 
   Future<void> deleteListing(ListingModel listing) async {
-
     // Prevent duplicate deletion requests
     if (busyListingIds.contains(listing.id)) {
       return;
     }
 
     // Ask for confirmation
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-
-          icon: const Icon(
-            Icons.delete_outline,
-            color: Colors.red,
-            size: 40,
-          ),
-
-          title: const Text('Delete Listing?'),
-
-          content: Text(
-            'Are you sure you want to delete '
-                '"${listing.title}"?\n\n'
-                'This action cannot be undone.',
-          ),
-
-          actions: [
-
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
-              child: const Text('Cancel'),
-            ),
-
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                foregroundColor: Colors.white,
-              ),
-
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
-
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      },
+    final confirmed = await AppFeedback.custom<bool>(
+      context,
+      builder: (dialogContext) => GlossyFeedbackDialog(
+        title: 'Delete listing?',
+        message:
+            'Are you sure you want to delete "${listing.title}"?\n\n'
+            'This action cannot be undone.',
+        tone: FeedbackTone.error,
+        destructive: true,
+        icon: Icons.delete_outline_rounded,
+        confirmLabel: 'Delete',
+        cancelLabel: 'Cancel',
+        onConfirm: () => Navigator.pop(dialogContext, true),
+        onCancel: () => Navigator.pop(dialogContext, false),
+      ),
     );
 
     // Stop if user cancelled
@@ -116,38 +90,19 @@ class _MyListingsState extends State<MyListings> {
     });
 
     try {
-
       // Delete from Firestore
       await listingService.deleteListing(listing.id);
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Listing deleted successfully!',
-          ),
-          backgroundColor: Colors.green,
-        ),
-      );
-
+      AppFeedback.success(context, 'Listing deleted successfully.');
     } catch (e) {
-
       debugPrint('DELETE LISTING ERROR: $e');
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Unable to delete listing. Please try again.',
-          ),
-          backgroundColor: Colors.red,
-        ),
-      );
-
+      AppFeedback.error(context, 'Unable to delete listing. Please try again.');
     } finally {
-
       if (mounted) {
         setState(() {
           busyListingIds.remove(listing.id);
@@ -157,45 +112,26 @@ class _MyListingsState extends State<MyListings> {
   }
 
   // RESOLVE OR REOPEN A LISTING
-  Future<void> changeListingStatus(
-      ListingModel listing, {
-        required bool resolve,
-      }) async {
+  Future<void> changeListingStatus(ListingModel listing, {required bool resolve}) async {
     if (!mounted || busyListingIds.contains(listing.id)) return;
 
     // Lock this listing before opening the confirmation dialog.
     setState(() => busyListingIds.add(listing.id));
-    final actionColor = resolve ? Colors.green : secondaryColor;
 
     try {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          icon: Icon(
-            resolve ? Icons.check_circle_outline : Icons.refresh,
-            color: actionColor,
-            size: 40,
-          ),
-          title: Text(resolve ? 'Mark as Resolved?' : 'Reopen Listing?'),
-          content: Text(
-            resolve
-                ? '"${listing.title}" will be removed from Home but retained in My Listings.'
-                : '"${listing.title}" will become active and appear on Home again.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: actionColor,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(resolve ? 'Resolve' : 'Reopen'),
-            ),
-          ],
+      final confirmed = await AppFeedback.custom<bool>(
+        context,
+        builder: (dialogContext) => GlossyFeedbackDialog(
+          title: resolve ? 'Mark as resolved?' : 'Reopen listing?',
+          message: resolve
+              ? '"${listing.title}" will be removed from Home but retained in My Listings.'
+              : '"${listing.title}" will become active and appear on Home again.',
+          tone: resolve ? FeedbackTone.success : FeedbackTone.info,
+          icon: resolve ? Icons.check_circle_outline : Icons.refresh_rounded,
+          confirmLabel: resolve ? 'Resolve' : 'Reopen',
+          cancelLabel: 'Cancel',
+          onConfirm: () => Navigator.pop(dialogContext, true),
+          onCancel: () => Navigator.pop(dialogContext, false),
         ),
       );
 
@@ -208,23 +144,14 @@ class _MyListingsState extends State<MyListings> {
       }
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(resolve
-              ? 'Listing marked as resolved!'
-              : 'Listing reopened successfully!'),
-          backgroundColor: Colors.green,
-        ),
+      AppFeedback.success(
+        context,
+        resolve ? 'Listing marked as resolved.' : 'Listing reopened successfully.',
       );
     } catch (e) {
       debugPrint('LISTING STATUS ERROR: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unable to update listing status. Please try again.'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      AppFeedback.error(context, 'Unable to update listing status. Please try again.');
     } finally {
       if (mounted) {
         setState(() => busyListingIds.remove(listing.id));
@@ -233,60 +160,43 @@ class _MyListingsState extends State<MyListings> {
   }
 
   Widget buildManagementMenu(ListingModel listing) {
-
-    final bool isBusy =
-    busyListingIds.contains(listing.id);
+    final bool isBusy = busyListingIds.contains(listing.id);
 
     if (isBusy) {
       return const Padding(
         padding: EdgeInsets.all(12),
-        child: SizedBox(
-            width: 20,
-            height: 20,
-            child: CustomLoader(size:20)
-        ),
+        child: SizedBox(width: 20, height: 20, child: CustomLoader(size: 20)),
       );
     }
 
     return PopupMenuButton<String>(
-
-      icon: const Icon(
-        Icons.more_vert_rounded,
-        color: primaryColor,
-      ),
+      icon: const Icon(Icons.more_vert_rounded, color: primaryColor),
 
       tooltip: 'Manage Listing',
 
+      enableFeedback: false,
+      onOpened: () => LoopTouch.play(Cue.tap),
       onSelected: (value) async {
+        LoopTouch.play(value == 'delete' ? Cue.danger : Cue.select);
 
         if (value == 'edit') {
           await editListing(listing);
-        }
-
-        else if (value == 'resolve') {
+        } else if (value == 'resolve') {
           await changeListingStatus(listing, resolve: true);
-        }
-        else if (value == 'reopen') {
+        } else if (value == 'reopen') {
           await changeListingStatus(listing, resolve: false);
-        }
-
-        else if (value == 'delete') {
+        } else if (value == 'delete') {
           await deleteListing(listing);
         }
       },
 
       itemBuilder: (context) => [
-
         const PopupMenuItem<String>(
           value: 'edit',
 
           child: Row(
             children: [
-
-              Icon(
-                Icons.edit_outlined,
-                color: secondaryColor,
-              ),
+              Icon(Icons.edit_outlined, color: secondaryColor),
 
               SizedBox(width: 12),
 
@@ -302,7 +212,9 @@ class _MyListingsState extends State<MyListings> {
               children: [
                 Icon(Icons.check_circle_outline, color: Colors.green),
                 SizedBox(width: 12),
-                Expanded(child: Text('Mark as Resolved', style: TextStyle(color: Colors.green))),
+                Expanded(
+                  child: Text('Mark as Resolved', style: TextStyle(color: Colors.green)),
+                ),
               ],
             ),
           ),
@@ -313,7 +225,9 @@ class _MyListingsState extends State<MyListings> {
               children: [
                 Icon(Icons.refresh, color: secondaryColor),
                 SizedBox(width: 12),
-                Expanded(child: Text('Reopen Listing', style: TextStyle(color: secondaryColor))),
+                Expanded(
+                  child: Text('Reopen Listing', style: TextStyle(color: secondaryColor)),
+                ),
               ],
             ),
           ),
@@ -323,18 +237,13 @@ class _MyListingsState extends State<MyListings> {
 
           child: Row(
             children: [
-
-              Icon(
-                Icons.delete_outline,
-                color: Colors.red,
-              ),
+              Icon(Icons.delete_outline, color: Colors.red),
 
               SizedBox(width: 12),
 
-              Expanded(child: Text(
-                'Delete Listing',
-                style: TextStyle(color: Colors.red),
-              )),
+              Expanded(
+                child: Text('Delete Listing', style: TextStyle(color: Colors.red)),
+              ),
             ],
           ),
         ),
@@ -342,8 +251,8 @@ class _MyListingsState extends State<MyListings> {
     );
   }
 
-
-  TextStyle textStyle(double size, {
+  TextStyle textStyle(
+    double size, {
     Color color = primaryColor,
     FontWeight weight = FontWeight.w600,
     bool italic = false,
@@ -355,23 +264,32 @@ class _MyListingsState extends State<MyListings> {
     height: 1.24,
   );
 
-  BoxDecoration glass({double radius = 23, bool raised = true}) =>
-      BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFF2F8FF), background, Color(0xFFD8E7FB)],
-          stops: [0, .48, 1],
-        ),
-        border: Border.all(color: const Color(0xF7FFFFFF), width: 1.5),
-        boxShadow: raised ? const [
-          BoxShadow(color: Color(0x6382A9E8), blurRadius: 12,
-              spreadRadius: -2, offset: Offset(3, 6)),
-          BoxShadow(color: Color(0xC0FFFFFF), blurRadius: 6,
-              spreadRadius: -1, offset: Offset(-3, -3)),
-        ] : null,
-      );
+  BoxDecoration glass({double radius = 23, bool raised = true}) => BoxDecoration(
+    borderRadius: BorderRadius.circular(radius),
+    gradient: const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFFF2F8FF), background, Color(0xFFD8E7FB)],
+      stops: [0, .48, 1],
+    ),
+    border: Border.all(color: const Color(0xF7FFFFFF), width: 1.5),
+    boxShadow: raised
+        ? const [
+            BoxShadow(
+              color: Color(0x6382A9E8),
+              blurRadius: 12,
+              spreadRadius: -2,
+              offset: Offset(3, 6),
+            ),
+            BoxShadow(
+              color: Color(0xC0FFFFFF),
+              blurRadius: 6,
+              spreadRadius: -1,
+              offset: Offset(-3, -3),
+            ),
+          ]
+        : null,
+  );
 
   String formatDate(DateTime date) {
     final local = date.toLocal();
@@ -383,9 +301,7 @@ class _MyListingsState extends State<MyListings> {
     if (!mounted || busyListingIds.contains(listing.id)) return;
     await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => CreateListing(existingListing: listing),
-      ),
+      MaterialPageRoute(builder: (_) => CreateListing(existingListing: listing)),
     );
   }
 
@@ -395,15 +311,13 @@ class _MyListingsState extends State<MyListings> {
     if (_creating || !mounted) return;
     setState(() => _creating = true);
     try {
-      final published = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(builder: (_) => const CreateListing()),
-      );
+      final published = await Navigator.of(
+        context,
+      ).push<bool>(MaterialPageRoute(builder: (_) => const CreateListing()));
       if (!mounted || published != true) return;
       // Make a freshly published listing visible regardless of the old filter.
       setState(() => selectedFilter = 'all');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Listing published.')),
-      );
+      AppFeedback.success(context, 'Listing published successfully.');
     } finally {
       if (mounted) setState(() => _creating = false);
     }
@@ -415,11 +329,13 @@ class _MyListingsState extends State<MyListings> {
       children: [
         const Icon(Icons.layers_outlined, size: 31, color: Color(0xFF0875DF)),
         const SizedBox(height: 5),
-        Text('$total', textAlign: TextAlign.center,
-            style: textStyle(32, weight: FontWeight.w700)),
+        Text(
+          '$total',
+          textAlign: TextAlign.center,
+          style: textStyle(32, weight: FontWeight.w700),
+        ),
         const SizedBox(height: 3),
-        Text('Total Listings', textAlign: TextAlign.center,
-            softWrap: true, style: textStyle(14)),
+        Text('Total Listings', textAlign: TextAlign.center, softWrap: true, style: textStyle(14)),
       ],
     );
   }
@@ -481,8 +397,8 @@ class _MyListingsState extends State<MyListings> {
       decoration: glass(radius: 24),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final narrow = constraints.maxWidth < 235 ||
-              MediaQuery.textScalerOf(context).scale(23) > 31;
+          final narrow =
+              constraints.maxWidth < 235 || MediaQuery.textScalerOf(context).scale(23) > 31;
           if (narrow) {
             return Column(
               children: [
@@ -496,15 +412,10 @@ class _MyListingsState extends State<MyListings> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  flex: 10,
-                  child: Center(child: _totalMetric(listings.length)),
-                ),
+                Expanded(flex: 10, child: Center(child: _totalMetric(listings.length))),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 12),
-                  child: VerticalDivider(
-                    width: 1, thickness: 1, color: Color(0xB6AACBEE),
-                  ),
+                  child: VerticalDivider(width: 1, thickness: 1, color: Color(0xB6AACBEE)),
                 ),
                 Expanded(flex: 10, child: side),
               ],
@@ -526,33 +437,40 @@ class _MyListingsState extends State<MyListings> {
           duration: const Duration(milliseconds: 170),
           decoration: selected
               ? BoxDecoration(
-            borderRadius: radius,
-            gradient: activeGradient,
-            border: Border.all(color: const Color(0xF0FFFFFF), width: 1.4),
-            boxShadow: const [
-              BoxShadow(color: Color(0x603B87F7), blurRadius: 10,
-                  spreadRadius: -2, offset: Offset(0, 5)),
-            ],
-          )
+                  borderRadius: radius,
+                  gradient: activeGradient,
+                  border: Border.all(color: const Color(0xF0FFFFFF), width: 1.4),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x603B87F7),
+                      blurRadius: 10,
+                      spreadRadius: -2,
+                      offset: Offset(0, 5),
+                    ),
+                  ],
+                )
               : glass(radius: 25),
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
               borderRadius: radius,
-              onTap: () {
+              enableFeedback: false,
+              onTap: LoopTouch.bind(Cue.select, () {
                 if (selectedFilter != value) {
                   setState(() => selectedFilter = value);
                 }
-              },
+              }),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
                 child: Text(
                   '$label ($count)',
                   textAlign: TextAlign.center,
                   softWrap: true,
-                  style: textStyle(13,
-                      color: selected ? Colors.white : primaryColor,
-                      weight: FontWeight.w700),
+                  style: textStyle(
+                    13,
+                    color: selected ? Colors.white : primaryColor,
+                    weight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -567,18 +485,15 @@ class _MyListingsState extends State<MyListings> {
     children: [
       buildFilterButton('All', 'all', listings.length),
       const SizedBox(width: 7),
-      buildFilterButton('Lost', 'lost',
-          listings.where((item) => item.type == 'lost').length),
+      buildFilterButton('Lost', 'lost', listings.where((item) => item.type == 'lost').length),
       const SizedBox(width: 7),
-      buildFilterButton('Found', 'found',
-          listings.where((item) => item.type == 'found').length),
+      buildFilterButton('Found', 'found', listings.where((item) => item.type == 'found').length),
     ],
   );
 
   Widget buildImagePlaceholder() => const ColoredBox(
     color: Color(0xFFD6E6FA),
-    child: Center(child: Icon(Icons.image_not_supported_outlined,
-        color: muted, size: 30)),
+    child: Center(child: Icon(Icons.image_not_supported_outlined, color: muted, size: 30)),
   );
 
   Widget buildListingImage(ListingModel listing) {
@@ -594,11 +509,12 @@ class _MyListingsState extends State<MyListings> {
             Image.network(
               listing.imageUrls.first,
               fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) =>
-                  buildImagePlaceholder(),
+              errorBuilder: (context, error, stackTrace) => buildImagePlaceholder(),
             ),
           Positioned(
-            top: 0, left: 0, right: 0,
+            top: 0,
+            left: 0,
+            right: 0,
             child: Align(
               alignment: Alignment.topLeft,
               child: Container(
@@ -610,10 +526,11 @@ class _MyListingsState extends State<MyListings> {
                   ),
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                child: Text(lost ? 'Lost' : 'Found',
-                    softWrap: true,
-                    style: textStyle(12, color: Colors.white,
-                        weight: FontWeight.w700, italic: true)),
+                child: Text(
+                  lost ? 'Lost' : 'Found',
+                  softWrap: true,
+                  style: textStyle(12, color: Colors.white, weight: FontWeight.w700, italic: true),
+                ),
               ),
             ),
           ),
@@ -629,15 +546,15 @@ class _MyListingsState extends State<MyListings> {
       border: Border.all(color: color.withValues(alpha: .18)),
     ),
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-    child: Text(label, softWrap: true,
-        style: textStyle(11, color: color, weight: FontWeight.w700)),
+    child: Text(
+      label,
+      softWrap: true,
+      style: textStyle(11, color: color, weight: FontWeight.w700),
+    ),
   );
 
   void openListingDetails(ListingModel listing) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => ListingDetails(listing: listing)),
-    );
+    Navigator.push(context, MaterialPageRoute(builder: (_) => ListingDetails(listing: listing)));
   }
 
   Widget _metadata(IconData icon, String value) => Row(
@@ -645,8 +562,13 @@ class _MyListingsState extends State<MyListings> {
     children: [
       Icon(icon, size: 15, color: secondaryColor),
       const SizedBox(width: 5),
-      Expanded(child: Text(value, softWrap: true,
-          style: textStyle(12, color: muted, weight: FontWeight.w500))),
+      Expanded(
+        child: Text(
+          value,
+          softWrap: true,
+          style: textStyle(12, color: muted, weight: FontWeight.w500),
+        ),
+      ),
     ],
   );
 
@@ -659,24 +581,31 @@ class _MyListingsState extends State<MyListings> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(listing.title.trim().isEmpty ? 'Untitled item' : listing.title,
-            softWrap: true,
-            style: textStyle(17, weight: FontWeight.w700)),
+        Text(
+          listing.title.trim().isEmpty ? 'Untitled item' : listing.title,
+          softWrap: true,
+          style: textStyle(17, weight: FontWeight.w700),
+        ),
         const SizedBox(height: 5),
         if (listing.description.trim().isNotEmpty)
-          Text(listing.description, softWrap: true,
-              style: textStyle(13, color: muted, weight: FontWeight.w400)),
+          Text(
+            listing.description,
+            softWrap: true,
+            style: textStyle(13, color: muted, weight: FontWeight.w400),
+          ),
         const SizedBox(height: 7),
-        _badge(resolved ? 'Resolved' : 'Active',
-            resolved ? resolvedColor : secondaryColor),
+        _badge(resolved ? 'Resolved' : 'Active', resolved ? resolvedColor : secondaryColor),
         const SizedBox(height: 7),
         const Divider(height: 1, color: Color(0xFFBCD0EF)),
         const SizedBox(height: 7),
         _metadata(Icons.location_on_outlined, listing.location),
         const SizedBox(height: 4),
-        _metadata(Icons.calendar_month_outlined, listing.createdAt == null
-            ? 'Incident: ${formatDate(listing.incidentDate)}'
-            : 'Posted: ${formatDate(listing.createdAt!)}'),
+        _metadata(
+          Icons.calendar_month_outlined,
+          listing.createdAt == null
+              ? 'Incident: ${formatDate(listing.incidentDate)}'
+              : 'Posted: ${formatDate(listing.createdAt!)}',
+        ),
       ],
     );
 
@@ -694,13 +623,13 @@ class _MyListingsState extends State<MyListings> {
         type: MaterialType.transparency,
         child: InkWell(
           borderRadius: radius,
-          onTap: busy ? null : () => openListingDetails(listing),
+          enableFeedback: false,
+          onTap: LoopTouch.bind(Cue.nav, busy ? null : () => openListingDetails(listing)),
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                if (constraints.maxWidth < 260 ||
-                    MediaQuery.textScalerOf(context).scale(18) > 25) {
+                if (constraints.maxWidth < 260 || MediaQuery.textScalerOf(context).scale(18) > 25) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -710,22 +639,14 @@ class _MyListingsState extends State<MyListings> {
                     ],
                   );
                 }
-                return Stack(
+                final imageWidth = (constraints.maxWidth * .29).clamp(70.0, 120.0).toDouble();
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Positioned(
-                      top: 0, bottom: 0, left: 0,
-                      width: (constraints.maxWidth * .29).clamp(70.0, 120.0).toDouble(),
-                      child: buildListingImage(listing),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.only(
-                        left: (constraints.maxWidth * .29).clamp(70.0, 120.0).toDouble() + 10,
-                      ),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 105),
-                        child: infoAndMenu,
-                      ),
-                    ),
+                    SizedBox(width: imageWidth, height: 105, child: buildListingImage(listing)),
+                    const SizedBox(width: 10),
+                    Expanded(child: infoAndMenu),
                   ],
                 );
               },
@@ -744,15 +665,20 @@ class _MyListingsState extends State<MyListings> {
         gradient: activeGradient,
         border: Border.all(color: const Color(0xF0FFFFFF), width: 1.5),
         boxShadow: const [
-          BoxShadow(color: Color(0x623B87F7), blurRadius: 13,
-              spreadRadius: -2, offset: Offset(0, 6)),
+          BoxShadow(
+            color: Color(0x623B87F7),
+            blurRadius: 13,
+            spreadRadius: -2,
+            offset: Offset(0, 6),
+          ),
         ],
       ),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           borderRadius: radius,
-          onTap: _creating ? null : createListing,
+          enableFeedback: false,
+          onTap: LoopTouch.bind(Cue.primary, _creating ? null : createListing),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 11),
             child: Row(
@@ -761,10 +687,12 @@ class _MyListingsState extends State<MyListings> {
                 const Icon(Icons.add_rounded, size: 23, color: Colors.white),
                 const SizedBox(width: 8),
                 Flexible(
-                  child: Text('Create listing', softWrap: true,
-                      textAlign: TextAlign.center,
-                      style: textStyle(15, color: Colors.white,
-                          weight: FontWeight.w700)),
+                  child: Text(
+                    'Create listing',
+                    softWrap: true,
+                    textAlign: TextAlign.center,
+                    style: textStyle(15, color: Colors.white, weight: FontWeight.w700),
+                  ),
                 ),
               ],
             ),
@@ -775,9 +703,13 @@ class _MyListingsState extends State<MyListings> {
   }
 
   Widget buildEmptyState(bool hasListings) {
-    final title = !hasListings ? 'No listings yet'
-        : selectedFilter == 'lost' ? 'No lost listings' : 'No found listings';
-    final message = !hasListings ? 'Start by creating a lost or found listing.'
+    final title = !hasListings
+        ? 'No listings yet'
+        : selectedFilter == 'lost'
+        ? 'No lost listings'
+        : 'No found listings';
+    final message = !hasListings
+        ? 'Start by creating a lost or found listing.'
         : selectedFilter == 'lost'
         ? 'You have no lost item listings.'
         : 'You have no found item listings.';
@@ -795,13 +727,21 @@ class _MyListingsState extends State<MyListings> {
               fit: BoxFit.contain,
               excludeFromSemantics: true,
               errorBuilder: (context, error, stackTrace) =>
-              const Icon(Icons.inventory_2_outlined, color: secondaryColor, size: 72),
+                  const Icon(Icons.inventory_2_outlined, color: secondaryColor, size: 72),
             ),
-            Text(title, textAlign: TextAlign.center, softWrap: true,
-                style: textStyle(24, italic: true, weight: FontWeight.w700)),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              softWrap: true,
+              style: textStyle(24, italic: true, weight: FontWeight.w700),
+            ),
             const SizedBox(height: 0),
-            Text(message, textAlign: TextAlign.center, softWrap: true,
-                style: textStyle(14, color: muted, weight: FontWeight.w400)),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              softWrap: true,
+              style: textStyle(14, color: muted, weight: FontWeight.w400),
+            ),
             const SizedBox(height: 19),
             _createButton(),
           ],
@@ -818,11 +758,11 @@ class _MyListingsState extends State<MyListings> {
         children: [
           const Icon(Icons.error_outline, size: 54, color: Colors.red),
           const SizedBox(height: 12),
-          Text('Unable to load your listings.', textAlign: TextAlign.center,
-              style: textStyle(16)),
+          Text('Unable to load your listings.', textAlign: TextAlign.center, style: textStyle(16)),
           const SizedBox(height: 12),
           ElevatedButton.icon(
-            onPressed: retryLoading,
+            style: const ButtonStyle(enableFeedback: false),
+            onPressed: LoopTouch.bind(Cue.tap, retryLoading),
             icon: const Icon(Icons.refresh),
             label: const Text('Try Again'),
           ),
@@ -848,8 +788,7 @@ class _MyListingsState extends State<MyListings> {
               debugPrint('MY LISTINGS ERROR: ${snapshot.error.runtimeType}');
               return buildErrorState();
             }
-            if (snapshot.connectionState == ConnectionState.waiting &&
-                !snapshot.hasData) {
+            if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
               return const Center(child: CustomLoader(size: 100));
             }
 
@@ -876,17 +815,14 @@ class _MyListingsState extends State<MyListings> {
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(15, 15, 15, 22),
                     sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                            (context, index) {
-                          final listing = filtered[index];
-                          return Padding(
-                            key: ValueKey(listing.id),
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: buildListingCard(listing),
-                          );
-                        },
-                        childCount: filtered.length,
-                      ),
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final listing = filtered[index];
+                        return Padding(
+                          key: ValueKey(listing.id),
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: buildListingCard(listing),
+                        );
+                      }, childCount: filtered.length),
                     ),
                   ),
               ],

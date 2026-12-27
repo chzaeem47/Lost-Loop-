@@ -1,3 +1,4 @@
+import 'package:semes_project/shared/widgets/app_feedback.dart';
 import '../features/messaging/chat_activity.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../features/messaging/call_screen.dart';
@@ -78,9 +79,7 @@ class _MainShellState extends State<MainShell> {
       if (!mounted || published != true) return;
       // My Listings stays accessible from Profile and after a successful post.
       _selectTab(3);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Listing published.')));
+      AppFeedback.success(context, 'Listing published successfully.');
     } finally {
       _creating = false;
     }

@@ -1,3 +1,5 @@
+import 'package:semes_project/shared/widgets/app_feedback.dart';
+import 'package:semes_project/features/auth/auth_feedback_message.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:semes_project/features/auth/auth_service.dart';
@@ -5,35 +7,26 @@ import 'package:semes_project/app/router/app_router.dart';
 
 /// Sign out from Google and Firebase.
 Future<void> signOutUser(BuildContext context) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
   try {
     await AuthService().signOut();
 
+    // The auth stream can already have removed the Profile route.
+    AppFeedback.showOnMessenger(
+      messenger,
+      'Signed out successfully.',
+      tone: FeedbackTone.success,
+    );
     if (!context.mounted) return;
 
-    // 3. Clear navigation stack and return to AuthWrapper
     Navigator.pushNamedAndRemoveUntil(
-      context,
-      AppRouter.splashRoute,
-          (route) => false,
+      context, AppRouter.splashRoute, (route) => false,
     );
-
   } on FirebaseAuthException catch (e) {
     if (!context.mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(e.message ?? 'Sign out failed!'),
-        backgroundColor: Colors.red,
-      ),
-    );
-  } catch (e) {
+    AppFeedback.error(context, authFeedbackMessage(e, 'Unable to sign out.'));
+  } catch (_) {
     if (!context.mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Something went wrong!'),
-        backgroundColor: Colors.red,
-      ),
-    );
+    AppFeedback.error(context, 'Unable to sign out. Please try again.');
   }
 }
