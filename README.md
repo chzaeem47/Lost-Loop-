@@ -1,2 +1,1 @@
-<img width="666" height="1600" alt="Group 1-10mb" src="https://github.com/user-attachments/assets/81c139b0-7f16-4c2c-9b5d-2cae04a58945" />
-
+<img width="1664" height="2496" alt="just_make_it_as_same_4c9d194a_2K" src="https://github.com/user-attachments/assets/eb26861f-5094-467d-bc64-2f69c8c16ff7" />
