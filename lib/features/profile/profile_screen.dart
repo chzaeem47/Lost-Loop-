@@ -1,3 +1,4 @@
+import 'premium_screen.dart';
 import 'package:semes_project/features/activity/activity.dart';
 import 'achievements_screen.dart';
 import 'package:semes_project/shared/loop_touch.dart';
@@ -11,6 +12,7 @@ import 'package:semes_project/shared/widgets/custom_loader.dart';
 import 'package:semes_project/features/listings/my_listings/my_listings_screen.dart';
 import 'package:semes_project/features/auth/signout_action.dart';
 import 'profile_actions.dart';
+import 'verified_returns.dart';
 import 'user_service.dart';
 
 const _blue = Color(0xFF143DF4);
@@ -427,6 +429,8 @@ class _ProfileState extends State<Profile> {
                         'My Listings',
                         _busy ? null : _openMyListings,
                       ),
+                      HandoverMenu(row: (label, open) =>
+                        _menuRow(Icons.handshake_outlined, label, _busy ? null : open)),
                       _menuRow(
                         Icons.emoji_events_outlined,
                         'Achievements',
@@ -445,10 +449,7 @@ class _ProfileState extends State<Profile> {
                         'Premium',
                         _busy
                             ? null
-                            : () => _notify(
-                                'Premium is coming soon.',
-                                tone: FeedbackTone.info,
-                              ),
+                            : () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const PremiumScreen())),
                         goldIcon: true,
                       ),
                     ]),
@@ -686,9 +687,8 @@ class _ProfileHero extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Center(
-                    child: Text(
-                      name,
-                      textAlign: TextAlign.center,
+                    child: FinderIdentity(
+                      name: name,
                       style: GoogleFonts.ibmPlexSans(
                         color: _navy,
                         fontSize: 22,

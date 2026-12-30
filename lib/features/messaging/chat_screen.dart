@@ -1,5 +1,6 @@
 import 'package:semes_project/shared/loop_touch.dart';
 import 'chat_activity.dart';
+import 'chat_finder_avatar.dart';
 import 'chat_controls.dart';
 
 import 'dart:async';
@@ -1176,8 +1177,10 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
           ),
           title: Row(
             children: [
-              ChatCardAvatar(url: _photo(profile), size: 42),
-              const SizedBox(width: 10),
+              ChatFinderAvatar(
+                chatId: id, peerId: other,
+                child: ChatCardAvatar(url: _photo(profile), size: 42),
+              ),
               Expanded(
                 child: Text(
                   name,
