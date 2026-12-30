@@ -64,11 +64,6 @@ class _FinderIdentityState extends State<FinderIdentity> {
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         Flexible(child: Text(widget.name, textAlign: TextAlign.center,
           maxLines: 2, overflow: TextOverflow.ellipsis, style: widget.style)),
-        if (points > 0) ...[
-          const SizedBox(width: 7),
-          Text('🔥$points', semanticsLabel: 'Return streak $points',
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ink)),
-        ],
       ]),
     ]);
   }
@@ -163,7 +158,7 @@ class _HandoversState extends State<_Handovers> {
     final prompt = <String,String>{
       'request': 'Did you give this item to $peer? Only send this after the handover.',
       'accept': 'Have you received this item from $peer? This will resolve the listing.',
-      'decline': 'Decline this request? No points will be awarded.',
+      'decline': 'Decline this request?',
       'cancel': 'Cancel your pending request?',
     };
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
