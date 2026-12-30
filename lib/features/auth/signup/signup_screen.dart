@@ -13,6 +13,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:semes_project/features/auth/signup/signup_actions.dart';
 
 class Signup extends StatefulWidget {
+  const Signup({super.key, this.entrance = const AlwaysStoppedAnimation<double>(1)});
+  final Animation<double> entrance;
+
   @override
   State<Signup> createState() => _SignupState();
 }
@@ -90,6 +93,21 @@ class _SignupState extends State<Signup> {
     }
   }
 
+  Widget _arrive(double start, Widget child) {
+    final phase = widget.entrance.drive(CurveTween(
+      curve: Interval(start, start + .23, curve: Curves.easeOutCubic),
+    ));
+    return FadeTransition(
+      opacity: phase,
+      child: SlideTransition(
+        position: phase.drive(Tween<Offset>(
+          begin: const Offset(0, .48), end: Offset.zero,
+        )),
+        child: child,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
@@ -133,12 +151,15 @@ class _SignupState extends State<Signup> {
                                     Positioned(
                                       left: 22,
                                       top: 164,
-                                      child: Text(
-                                        'Sign Up',
-                                        style: GoogleFonts.ibmPlexSerif(
-                                          fontSize: 45,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.white,
+                                      child: _arrive(
+                                        .50,
+                                        Text(
+                                          'Sign Up',
+                                          style: GoogleFonts.ibmPlexSerif(
+                                            fontSize: 45,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.white,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -147,13 +168,16 @@ class _SignupState extends State<Signup> {
                                     Positioned(
                                       left: 24,
                                       top: 225,
-                                      child: SizedBox(
-                                        width: 200,
-                                        child: Text(
-                                          'Create your account to\ncontinue',
-                                          style: GoogleFonts.roboto(
-                                            fontSize: 12,
-                                            color: Colors.white,
+                                      child: _arrive(
+                                        .52,
+                                        SizedBox(
+                                          width: 200,
+                                          child: Text(
+                                            'Create your account to\ncontinue',
+                                            style: GoogleFonts.roboto(
+                                              fontSize: 12,
+                                              color: Colors.white,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -163,12 +187,15 @@ class _SignupState extends State<Signup> {
                                     Positioned(
                                       left: 22,
                                       top: 268,
-                                      child: Text(
-                                        'Already have an\naccount?',
-                                        style: GoogleFonts.ibmPlexSans(
-                                          fontSize: 14,
-                                          fontStyle: FontStyle.italic,
-                                          color: Colors.white,
+                                      child: _arrive(
+                                        .54,
+                                        Text(
+                                          'Already have an\naccount?',
+                                          style: GoogleFonts.ibmPlexSans(
+                                            fontSize: 14,
+                                            fontStyle: FontStyle.italic,
+                                            color: Colors.white,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -177,27 +204,30 @@ class _SignupState extends State<Signup> {
                                     Positioned(
                                       left: 14,
                                       top: 315,
-                                      child: SizedBox(
-                                        width: 123,
-                                        height: 38,
-                                        child: ElevatedButton(
-                                          onPressed: LoopTouch.bind(Cue.nav, () {
-                                            Navigator.pushNamed(context, AppRouter.signinRoute);
-                                          }),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: Color(0xFF07076C),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(30),
-                                            ),
-                                            padding: EdgeInsets.zero,
-                                          ).copyWith(enableFeedback: false),
-                                          child: Text(
-                                            'Sign In',
-                                            style: GoogleFonts.ibmPlexSans(
-                                              fontSize: 20,
-                                              color: Colors.white,
-                                              fontStyle: FontStyle.italic,
-                                              fontWeight: FontWeight.w600,
+                                      child: _arrive(
+                                        .56,
+                                        SizedBox(
+                                          width: 123,
+                                          height: 38,
+                                          child: ElevatedButton(
+                                            onPressed: LoopTouch.bind(Cue.nav, () {
+                                              Navigator.pushNamed(context, AppRouter.signinRoute);
+                                            }),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: Color(0xFF07076C),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.circular(30),
+                                              ),
+                                              padding: EdgeInsets.zero,
+                                            ).copyWith(enableFeedback: false),
+                                            child: Text(
+                                              'Sign In',
+                                              style: GoogleFonts.ibmPlexSans(
+                                                fontSize: 20,
+                                                color: Colors.white,
+                                                fontStyle: FontStyle.italic,
+                                                fontWeight: FontWeight.w600,
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -208,13 +238,16 @@ class _SignupState extends State<Signup> {
                                     Positioned(
                                       left: 14,
                                       top: 390,
-                                      child: SizedBox(
-                                        width: 332,
-                                        height: 52,
-                                        child: SignupTextField(
-                                          hintText: 'Full Name',
-                                          prefixIcon: Icons.person_outline,
-                                          controller: nameController,
+                                      child: _arrive(
+                                        .59,
+                                        SizedBox(
+                                          width: 332,
+                                          height: 52,
+                                          child: SignupTextField(
+                                            hintText: 'Full Name',
+                                            prefixIcon: Icons.person_outline,
+                                            controller: nameController,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -223,13 +256,16 @@ class _SignupState extends State<Signup> {
                                     Positioned(
                                       left: 14,
                                       top: 458,
-                                      child: SizedBox(
-                                        width: 332,
-                                        height: 52,
-                                        child: SignupTextField(
-                                          hintText: 'Email Address',
-                                          prefixIcon: Icons.email_outlined,
-                                          controller: emailController,
+                                      child: _arrive(
+                                        .625,
+                                        SizedBox(
+                                          width: 332,
+                                          height: 52,
+                                          child: SignupTextField(
+                                            hintText: 'Email Address',
+                                            prefixIcon: Icons.email_outlined,
+                                            controller: emailController,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -238,15 +274,18 @@ class _SignupState extends State<Signup> {
                                     Positioned(
                                       left: 14,
                                       top: 526,
-                                      child: SizedBox(
-                                        width: 332,
-                                        height: 52,
-                                        child: SignupTextField(
-                                          hintText: 'Password',
-                                          prefixIcon: Icons.lock_rounded,
-                                          postfixIcon: Icons.remove_red_eye,
-                                          obscureText: true,
-                                          controller: passwordController,
+                                      child: _arrive(
+                                        .66,
+                                        SizedBox(
+                                          width: 332,
+                                          height: 52,
+                                          child: SignupTextField(
+                                            hintText: 'Password',
+                                            prefixIcon: Icons.lock_rounded,
+                                            postfixIcon: Icons.remove_red_eye,
+                                            obscureText: true,
+                                            controller: passwordController,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -255,47 +294,50 @@ class _SignupState extends State<Signup> {
                                     Positioned(
                                       left: 101,
                                       top: 600,
-                                      child: Container(
-                                        width: 158,
-                                        height: 48,
-                                        decoration: BoxDecoration(
-                                          color: Color(0xFF07076C),
-                                          borderRadius: BorderRadius.circular(30),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Color(0xFF143DF4).withValues(alpha: 0.5),
-                                              blurRadius: 12,
-                                              offset: Offset(0, 4),
-                                            ),
-                                          ],
-                                        ),
-                                        child: ElevatedButton(
-                                          onPressed: LoopTouch.bind(
-                                            Cue.primary,
-                                            isLoading ? null : signupUser,
+                                      child: _arrive(
+                                        .695,
+                                        Container(
+                                          width: 158,
+                                          height: 48,
+                                          decoration: BoxDecoration(
+                                            color: Color(0xFF07076C),
+                                            borderRadius: BorderRadius.circular(30),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: Color(0xFF143DF4).withValues(alpha: 0.5),
+                                                blurRadius: 12,
+                                                offset: Offset(0, 4),
+                                              ),
+                                            ],
                                           ),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: Colors.transparent,
-                                            shadowColor: Colors.transparent,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(30),
+                                          child: ElevatedButton(
+                                            onPressed: LoopTouch.bind(
+                                              Cue.primary,
+                                              isLoading ? null : signupUser,
                                             ),
-                                          ).copyWith(enableFeedback: false),
-                                          child: isLoading
-                                              ? SizedBox(
-                                                  width: 24,
-                                                  height: 24,
-                                                  child: CustomLoader(size: 100),
-                                                )
-                                              : Text(
-                                                  'Sign Up',
-                                                  style: GoogleFonts.ibmPlexSans(
-                                                    fontSize: 24,
-                                                    fontWeight: FontWeight.w600,
-                                                    letterSpacing: 1.5,
-                                                    color: Colors.white,
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: Colors.transparent,
+                                              shadowColor: Colors.transparent,
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.circular(30),
+                                              ),
+                                            ).copyWith(enableFeedback: false),
+                                            child: isLoading
+                                                ? SizedBox(
+                                                    width: 24,
+                                                    height: 24,
+                                                    child: CustomLoader(size: 100),
+                                                  )
+                                                : Text(
+                                                    'Sign Up',
+                                                    style: GoogleFonts.ibmPlexSans(
+                                                      fontSize: 24,
+                                                      fontWeight: FontWeight.w600,
+                                                      letterSpacing: 1.5,
+                                                      color: Colors.white,
+                                                    ),
                                                   ),
-                                                ),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -304,57 +346,60 @@ class _SignupState extends State<Signup> {
                                     Positioned(
                                       left: 14,
                                       top: 670,
-                                      child: Container(
-                                        width: 332,
-                                        height: 44,
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          borderRadius: BorderRadius.circular(30),
-                                        ),
-
-                                        child: TextButton(
-                                          onPressed: LoopTouch.bind(
-                                            Cue.primary,
-                                            (isGoogleLoading || isLoading)
-                                                ? null
-                                                : signUpWithGoogle,
+                                      child: _arrive(
+                                        .73,
+                                        Container(
+                                          width: 332,
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(30),
                                           ),
 
-                                          style: TextButton.styleFrom(
-                                            backgroundColor: Colors.transparent,
-                                            foregroundColor: Colors.black,
-                                            padding: EdgeInsets.zero,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(30),
+                                          child: TextButton(
+                                            onPressed: LoopTouch.bind(
+                                              Cue.primary,
+                                              (isGoogleLoading || isLoading)
+                                                  ? null
+                                                  : signUpWithGoogle,
                                             ),
-                                          ).copyWith(enableFeedback: false),
 
-                                          child: isGoogleLoading
-                                              ? SizedBox(
-                                                  width: 22,
-                                                  height: 22,
-                                                  child: CustomLoader(size: 100),
-                                                )
-                                              : Row(
-                                                  mainAxisAlignment: MainAxisAlignment.center,
-                                                  children: [
-                                                    SvgPicture.asset(
-                                                      'assets/images/devicon_google.svg',
-                                                      width: 23,
-                                                      height: 23,
-                                                    ),
+                                            style: TextButton.styleFrom(
+                                              backgroundColor: Colors.transparent,
+                                              foregroundColor: Colors.black,
+                                              padding: EdgeInsets.zero,
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.circular(30),
+                                              ),
+                                            ).copyWith(enableFeedback: false),
 
-                                                    SizedBox(width: 12),
-
-                                                    Text(
-                                                      'Continue with Google',
-                                                      style: GoogleFonts.ibmPlexSerif(
-                                                        fontSize: 19,
-                                                        color: Colors.black,
+                                            child: isGoogleLoading
+                                                ? SizedBox(
+                                                    width: 22,
+                                                    height: 22,
+                                                    child: CustomLoader(size: 100),
+                                                  )
+                                                : Row(
+                                                    mainAxisAlignment: MainAxisAlignment.center,
+                                                    children: [
+                                                      SvgPicture.asset(
+                                                        'assets/images/devicon_google.svg',
+                                                        width: 23,
+                                                        height: 23,
                                                       ),
-                                                    ),
-                                                  ],
-                                                ),
+
+                                                      SizedBox(width: 12),
+
+                                                      Text(
+                                                        'Continue with Google',
+                                                        style: GoogleFonts.ibmPlexSerif(
+                                                          fontSize: 19,
+                                                          color: Colors.black,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -362,17 +407,20 @@ class _SignupState extends State<Signup> {
                                       top: 758,
                                       left: 0,
                                       right: 0,
-                                      child: Column(
-                                        children: [
-                                          Text(
-                                            "© 2026 all rights reserved",
-                                            style: TextStyle(color: Colors.white, fontSize: 12),
-                                          ),
-                                          Text(
-                                            "Made with ♡ by ZS Developer's",
-                                            style: TextStyle(color: Colors.white, fontSize: 12),
-                                          ),
-                                        ],
+                                      child: _arrive(
+                                        .76,
+                                        Column(
+                                          children: [
+                                            Text(
+                                              "© 2026 all rights reserved",
+                                              style: TextStyle(color: Colors.white, fontSize: 12),
+                                            ),
+                                            Text(
+                                              "Made with ♡ by ZS Developer's",
+                                              style: TextStyle(color: Colors.white, fontSize: 12),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ],

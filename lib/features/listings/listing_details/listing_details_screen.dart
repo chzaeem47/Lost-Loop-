@@ -333,18 +333,18 @@ class _ListingDetailsState extends State<ListingDetails> {
 
   Widget _category(String value) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 8),
       decoration: _glass(radius: 25, raised: false),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.layers_outlined, size: 19, color: _blue),
-          const SizedBox(width: 5),
+          const Icon(Icons.layers_outlined, size: 16, color: _blue),
+          const SizedBox(width: 3),
           Flexible(
             child: Text(
               value.trim().isEmpty ? 'Other' : value.trim(),
               softWrap: true,
-              style: _text(13, color: _blue, weight: FontWeight.w700),
+              style: _text(12.5, color: _blue, weight: FontWeight.w700),
             ),
           ),
         ],

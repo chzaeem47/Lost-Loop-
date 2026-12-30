@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'onboarding/onboarding_status.dart';
 import 'package:semes_project/services/match_push.dart';
 import 'package:semes_project/features/auth/auth_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -31,6 +32,7 @@ class AuthWrapper extends StatelessWidget {
           final uid = snapshot.data!.uid;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (context.mounted && FirebaseAuth.instance.currentUser?.uid == uid) {
+              OnboardingStatus.complete();
               MatchPush.homeReady(uid);
             }
           });
@@ -43,5 +45,3 @@ class AuthWrapper extends StatelessWidget {
     );
   }
 }
-
-
