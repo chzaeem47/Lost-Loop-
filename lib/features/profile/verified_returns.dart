@@ -1,3 +1,4 @@
+import 'package:google_fonts/google_fonts.dart';
 import 'return_levels.dart';
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -205,17 +206,24 @@ class _HandoversState extends State<_Handovers> {
           stream: room.reference.collection('members').doc(peer).snapshots(),
           builder: (context, member) {
             final name = member.data?.data()?['name']?.toString().trim() ?? '';
-            final shortId = peer.length <= 6 ? peer : peer.substring(peer.length - 6);
-            final who = '${name.isEmpty ? "Chat member" : name} · $shortId';
+            final who = name.isEmpty ? 'Chat member' : name;
+            final photo = member.data?.data()?['photoURL']?.toString() ?? '';
             Widget button(String action, String label) => FilledButton(
               style: FilledButton.styleFrom(backgroundColor:
                 action == 'decline' || action == 'cancel' ? _ink : _blue),
               onPressed: () => send(room, action, who), child: Text(label));
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(d['listingTitle'] as String, style: const TextStyle(
-                fontSize: 18, fontWeight: FontWeight.bold, color: _ink)),
-              const SizedBox(height: 5),
-              Text('${finder ? "Recipient" : "Finder"}: $who'),
+              Row(children: [
+                CircleAvatar(radius: 18, backgroundColor: const Color(0xFFE7EEFF),
+                  foregroundImage: photo.startsWith('https://') ? NetworkImage(photo) : null,
+                  child: const Icon(Icons.person_outline_rounded, color: _blue)),
+                const SizedBox(width: 10),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(finder ? 'Recipient' : 'Finder', style: const TextStyle(fontSize: 12, color: _blue)),
+                  Text(who, style: GoogleFonts.nunito(fontWeight: FontWeight.w800,
+                    fontStyle: FontStyle.italic, fontSize: 16, color: _ink)),
+                ])),
+              ]),
               const SizedBox(height: 8),
               if (state != null) Text(pending ? (finder ? 'Waiting for recipient' :
                 'Did you receive your item?') : outcomes[state] ?? state),
@@ -235,7 +243,9 @@ class _HandoversState extends State<_Handovers> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF2F5FF),
-    appBar: AppBar(title: const Text('Item handovers')),
+    appBar: AppBar(backgroundColor: Colors.transparent, foregroundColor: _ink,
+      title: Text('Item Handovers', style: GoogleFonts.nunito(fontWeight: FontWeight.w800,
+        fontStyle: FontStyle.italic))),
     body: StreamBuilder<QuerySnapshot<_Data>>(
       stream: rooms,
       builder: (context, chats) => StreamBuilder<QuerySnapshot<_Data>>(
@@ -251,18 +261,71 @@ class _HandoversState extends State<_Handovers> {
           int rank(_Room d) => d.data()['handover']?['state'] == 'pending' ? 0 : eligible(d) ? 1 : 2;
           final rows = chats.data!.docs.where((d) => eligible(d) || d.data()['handover'] != null)
             .toList()..sort((a,b) => rank(a).compareTo(rank(b)));
-          return ListView.builder(
-            padding: const EdgeInsets.all(16), itemCount: rows.length + 1,
-            itemBuilder: (_, i) {
-              if (i > 0) return tile(rows[i-1], eligible(rows[i-1]));
-              return Padding(padding: const EdgeInsets.only(bottom: 16), child: Text(
-                rows.isEmpty ? 'No handovers yet. Start a chat from a Found listing first. Requests appear here.' :
-                'Choose the right chat. Confirm only after the item changes hands.',
-                style: const TextStyle(color: _ink, height: 1.45)));
-            },
+          final groups = <String, List<_Room>>{};
+          for (final row in rows) {
+            final id = row.data()['listingId'] as String;
+            (groups[id] ??= <_Room>[]).add(row);
+          }
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              Container( // Handover banner
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.all(17),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  gradient: const LinearGradient(colors: [_blue, Color(0xFF1029BB)],
+                    begin: Alignment.topLeft, end: Alignment.bottomRight),
+                  boxShadow: const [BoxShadow(color: Color(0x30143DF4),
+                    blurRadius: 12, offset: Offset(0, 5))]),
+                child: Row(children: [
+                  const CircleAvatar(backgroundColor: Colors.white,
+                    child: Icon(Icons.handshake_outlined, color: _blue)),
+                  const SizedBox(width: 14),
+                  Expanded(child: Text(
+                    groups.isEmpty
+                      ? 'No handovers yet. Start a chat from a Found listing.'
+                      : 'Confirm only after the item changes hands.',
+                    style: const TextStyle(color: Colors.white, height: 1.4,
+                      fontWeight: FontWeight.w600))),
+                ])),
+
+              for (final entry in groups.entries)
+                buildGroup(entry.key, entry.value, eligible),
+            ],
           );
         },
       ),
     ),
   );
+
+  Widget buildGroup(String id, List<_Room> group, bool Function(_Room) eligible) {
+    final first = group.first.data();
+    final finder = first['ownerId'] == widget.uid;
+    final pending = group.where((r) => r.data()['handover']?['state'] == 'pending').length;
+    final count = group.length;
+    final kind = finder ? (count == 1 ? 'chat' : 'chats') : (count == 1 ? 'request' : 'requests');
+    return Card(
+      key: ValueKey(id), margin: const EdgeInsets.only(bottom: 12), elevation: 0,
+      clipBehavior: Clip.antiAlias, color: Colors.white,
+      shape: RoundedRectangleBorder(side: const BorderSide(color: Color(0xFFD2DFFF)), borderRadius: BorderRadius.circular(22)),
+      child: ExpansionTile(
+        key: PageStorageKey<String>('handover-${widget.uid}-$id'),
+        shape: const Border(), collapsedShape: const Border(),
+        iconColor: _blue, collapsedIconColor: _blue,
+        leading: CircleAvatar(backgroundColor: _blue,
+          child: Icon(finder ? Icons.inventory_2_outlined : Icons.handshake_outlined, color: Colors.white)),
+        title: Text(first['listingTitle'] as String, style: GoogleFonts.nunito(
+          fontSize: 18, fontStyle: FontStyle.italic, fontWeight: FontWeight.w800, color: _ink)),
+        subtitle: Text('${finder ? "I found" : "My item"} · $count $kind${pending > 0 ? " · $pending pending" : ""}',
+          style: const TextStyle(color: _blue, fontSize: 13)),
+        children: [
+          for (final room in group) ...[
+            const Divider(height: 1, indent: 16, endIndent: 16),
+            tile(room, pending == 0 && eligible(room)),
+          ],
+        ],
+      ),
+    );
+  }
 }
