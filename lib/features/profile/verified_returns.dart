@@ -1,3 +1,4 @@
+import 'return_levels.dart';
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -7,12 +8,6 @@ typedef _Data = Map<String, dynamic>;
 typedef _Room = QueryDocumentSnapshot<_Data>;
 const _blue = Color(0xFF143DF4);
 const _ink = Color(0xFF10143D);
-const _tiers = <int, String>{
-  0: 'New Finder', 1: 'Helpful Finder', 3: 'Community Helper',
-  10: 'Campus Hero', 25: 'Campus Guardian', 50: 'Lost Loop Legend',
-  100: 'Hall of Fame',
-};
-
 class FinderIdentity extends StatefulWidget {
   final String name;
   final TextStyle style;
@@ -43,9 +38,9 @@ class _FinderIdentityState extends State<FinderIdentity> {
   );
 
   Widget _identity(int points) {
-    final tier = _tiers.keys.lastWhere((k) => k <= points);
+    final tier = returnLevel(points);
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      if (points > 0) ...[
+      if (tier >= 0) ...[
         DecoratedBox(
           decoration: BoxDecoration(
             color: const Color(0xFFF8FBFF),
@@ -55,10 +50,9 @@ class _FinderIdentityState extends State<FinderIdentity> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(tier >= 10 ? Icons.emoji_events_rounded : Icons.workspace_premium_rounded,
-                color: tier >= 10 ? const Color(0xFF9C6200) : _blue, size: 15),
+              Image.asset(badgePath(tier), width: 22, height: 22),
               const SizedBox(width: 4),
-              Flexible(child: Text(_tiers[tier]!, textAlign: TextAlign.center,
+              Flexible(child: Text(returnLevels[tier].name, textAlign: TextAlign.center,
                 style: widget.style.copyWith(fontSize: 12, color: const Color(0xFF234C94),
                   fontWeight: FontWeight.w600))),
             ]),

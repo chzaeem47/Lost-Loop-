@@ -1,3 +1,4 @@
+import '../profile/return_levels.dart';
 import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -7,22 +8,6 @@ import 'package:google_fonts/google_fonts.dart';
 const _blue = Color(0xFF143DF4);
 const _navy = Color(0xFF10143D);
 const _ice = Color(0xFFEFF6FF);
-
-class _Tier {
-  final int minimum;
-  final String title;
-  final IconData icon;
-  const _Tier(this.minimum, this.title, this.icon);
-}
-
-const _ranks = [
-  _Tier(1, 'Helpful Finder', Icons.favorite_rounded),
-  _Tier(3, 'Community Helper', Icons.star_rounded),
-  _Tier(10, 'Campus Hero', Icons.shield_rounded),
-  _Tier(25, 'Campus Guardian', Icons.verified_rounded),
-  _Tier(50, 'Lost Loop Legend', Icons.diamond_rounded),
-  _Tier(100, 'Hall of Fame', Icons.emoji_events_rounded),
-];
 
 class ChatFinderAvatar extends StatefulWidget {
   final String? chatId, peerId;
@@ -57,7 +42,7 @@ class _ChatFinderAvatarState extends State<ChatFinderAvatar> {
     }
   }
 
-  void _details(_Tier rank, int points, int total) {
+  void _details(int level, int points, int total) {
     showModalBottomSheet<void>(
       context: context, backgroundColor: _ice, useSafeArea: true,
       shape: const RoundedRectangleBorder(
@@ -68,9 +53,9 @@ class _ChatFinderAvatarState extends State<ChatFinderAvatar> {
           Container(height: 4, width: 36, decoration: BoxDecoration(
             color: const Color(0xFFB8CEEF), borderRadius: BorderRadius.circular(8))),
           const SizedBox(height: 18),
-          CircleAvatar(radius: 16, backgroundColor: _blue, child: Icon(rank.icon, size: 18, color: Colors.white)),
+          if (level >= 0) Image.asset(badgePath(level), width: 84, height: 84),
           const SizedBox(height: 10),
-          Text(rank.title, textAlign: TextAlign.center, style: GoogleFonts.ibmPlexSans(
+          Text((level < 0 ? 'Return streak' : returnLevels[level].name), textAlign: TextAlign.center, style: GoogleFonts.ibmPlexSans(
             color: _navy, fontSize: 20, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           Text('$total confirmed ${total == 1 ? "return" : "returns"}',
@@ -106,22 +91,19 @@ class _ChatFinderAvatarState extends State<ChatFinderAvatar> {
         if (snap.hasError || points is! int || total is! int || points < 1 || total < points) {
           return Align(alignment: Alignment.centerLeft, child: widget.child);
         }
-        final level = _ranks.lastIndexWhere((t) => points >= t.minimum);
-        final tier = _ranks[level];
+        final level = returnLevel(points);
+        final title = level < 0 ? 'Return streak' : returnLevels[level].name;
         return Semantics(
-          button: true, label: '${tier.title}, $points streak, $total confirmed returns',
+          button: true, label: '$title, $points streak, $total confirmed returns',
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => _details(tier, points, total),
+            onTap: () => _details(level, points, total),
             child: Stack(children: [
               Positioned(left: 0, top: 1, width: 48, height: 48,
-                child: CustomPaint(painter: _FinderRing(level),
+                child: CustomPaint(painter: _FinderRing(level + 1),
                   child: Center(child: IgnorePointer(child: widget.child)))),
-              Positioned(left: 0, top: 2, child: Container(
-                width: 16, height: 16, decoration: BoxDecoration(
-                  shape: BoxShape.circle, color: level >= 3 ? _navy : _blue,
-                  border: Border.all(color: Colors.white, width: 1.4)),
-                child: Icon(tier.icon, color: Colors.white, size: 10))),
+              if (level >= 0) Positioned(left: 0, top: 2,
+                child: Image.asset(badgePath(level), width: 19, height: 19)),
               Positioned(right: 1, bottom: 0, child: SizedBox(
                 height: 13, child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 32),

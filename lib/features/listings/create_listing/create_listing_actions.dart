@@ -1,3 +1,4 @@
+import '../../profile/photo_quota.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart' as geo;
 import 'package:semes_project/core/services/location_service.dart';
@@ -72,6 +73,15 @@ class CreateListingActions {
     }
     final uploaded = <Map<String, String>>[];
     if (images.isNotEmpty) {
+      if (original == null) {
+        if (!isActive()) return;
+        onMessage('Checking weekly limit...');
+        await checkBeforePhotoUpload(ownerId);
+        if (!isActive()) return;
+        if (FirebaseAuth.instance.currentUser?.uid != ownerId) {
+          throw StateError('Authentication changed during submission');
+        }
+      }
       onMessage('Uploading images: 0/${images.length}');
       uploaded.addAll(await CloudinaryService().uploadListingImages(images, onProgress: onProgress));
     }

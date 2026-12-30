@@ -1,3 +1,4 @@
+import '../profile/listing_limit.dart';
 import 'package:semes_project/core/services/location_service.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -91,7 +92,7 @@ class ListingService {
     data['updatedAt'] = FieldValue.serverTimestamp();
 
     // Save listing.
-    await document.set(data);
+    await publishWithQuota(_firestore, user.uid, document, data);
 
     // Return generated listing ID.
     return document.id;

@@ -1,3 +1,4 @@
+import 'premium_screen.dart';
 import 'package:semes_project/features/activity/activity.dart';
 import 'achievements_screen.dart';
 import 'package:semes_project/shared/loop_touch.dart';
@@ -448,10 +449,7 @@ class _ProfileState extends State<Profile> {
                         'Premium',
                         _busy
                             ? null
-                            : () => _notify(
-                                'Premium is coming soon.',
-                                tone: FeedbackTone.info,
-                              ),
+                            : () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const PremiumScreen())),
                         goldIcon: true,
                       ),
                     ]),

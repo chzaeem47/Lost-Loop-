@@ -65,6 +65,10 @@ flutter:
     - assets/images/loop_found.png
     - assets/images/loop_lost.png
     - assets/images/nearby_campus.png
+    - assets/images/ll_rank_3.webp
+    - assets/images/ll_rank_7.webp
+    - assets/images/ll_rank_15.webp
+    - assets/images/ll_rank_30.webp
     - assets/animations/loading.json
     - assets/images/wallet.png
     - assets/images/documents.png
