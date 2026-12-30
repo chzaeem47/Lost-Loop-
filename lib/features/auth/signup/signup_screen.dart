@@ -326,7 +326,7 @@ class _SignupState extends State<Signup> {
                                                 ? SizedBox(
                                                     width: 24,
                                                     height: 24,
-                                                    child: CustomLoader(size: 100),
+                                                    child: CustomLoader(size: 100,color: Colors.white),
                                                   )
                                                 : Text(
                                                     'Sign Up',

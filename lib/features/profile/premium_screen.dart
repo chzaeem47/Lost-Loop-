@@ -43,7 +43,7 @@ class PremiumScreen extends StatelessWidget {
             ]))),
           const ListTile(leading: Icon(Icons.verified_outlined, color: _blue),
             title: Text('All four badges are free'),
-            subtitle: Text('Earn them with your verified return streak.')),
+            subtitle: Text('Earn them with your Verified Returns')),
         ]),
       ))),
     );

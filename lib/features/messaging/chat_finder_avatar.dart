@@ -55,13 +55,11 @@ class _ChatFinderAvatarState extends State<ChatFinderAvatar> {
           const SizedBox(height: 18),
           if (level >= 0) Image.asset(badgePath(level), width: 84, height: 84),
           const SizedBox(height: 10),
-          Text((level < 0 ? 'Return streak' : returnLevels[level].name), textAlign: TextAlign.center, style: GoogleFonts.ibmPlexSans(
+          Text((level < 0 ? 'Verified Returns' : returnLevels[level].name), textAlign: TextAlign.center, style: GoogleFonts.ibmPlexSans(
             color: _navy, fontSize: 20, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           Text('$total confirmed ${total == 1 ? "return" : "returns"}',
             style: GoogleFonts.ibmPlexSans(color: _navy, fontSize: 17, fontWeight: FontWeight.w600)),
-          Text('🔥$points streak', style: GoogleFonts.ibmPlexSans(
-            color: _blue, fontSize: 13, fontWeight: FontWeight.w600)),
           const SizedBox(height: 14),
           OutlinedButton(
             onPressed: () => Navigator.pop(ctx),
@@ -92,9 +90,9 @@ class _ChatFinderAvatarState extends State<ChatFinderAvatar> {
           return Align(alignment: Alignment.centerLeft, child: widget.child);
         }
         final level = returnLevel(points);
-        final title = level < 0 ? 'Return streak' : returnLevels[level].name;
+        final title = level < 0 ? 'Verified Returns' : returnLevels[level].name;
         return Semantics(
-          button: true, label: '$title, $points streak, $total confirmed returns',
+          button: true, label: '$title, $total confirmed returns',
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => _details(level, points, total),
@@ -107,10 +105,7 @@ class _ChatFinderAvatarState extends State<ChatFinderAvatar> {
               Positioned(right: 1, bottom: 0, child: SizedBox(
                 height: 13, child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 32),
-                  child: FittedBox(fit: BoxFit.scaleDown, child: Text('🔥$points',
-                    style: GoogleFonts.ibmPlexSans(color: _navy, fontSize: 10,
-                      height: 1.12, fontWeight: FontWeight.w700,
-                      shadows: const [Shadow(color: _ice, blurRadius: 2)])))))),
+                  child: FittedBox(fit: BoxFit.scaleDown,)))),
             ]),
           ),
         );

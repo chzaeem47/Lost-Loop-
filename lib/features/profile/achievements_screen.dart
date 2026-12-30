@@ -68,8 +68,6 @@ class _Panel extends StatelessWidget {
                   Text(current < 0 ? 'No badge yet' : returnLevels[current].name,
                       textAlign: TextAlign.center, style: _font(30, FontWeight.w800)),
                   const SizedBox(height: 6),
-                  Text('🔥 $points return streak',
-                      textAlign: TextAlign.center, style: _font(16, FontWeight.w600, _blue)),
                   const SizedBox(height: 26),
                   for (int i = 0; i < returnLevels.length; i++) _Milestone(i, current),
                 ],
@@ -144,7 +142,8 @@ class _Milestone extends StatelessWidget {
                     spacing: 5,
                     children: [
                       Text(level.name, style: _font(16, FontWeight.w700)),
-                      Text('${level.goal} streak points', style: _font(14, FontWeight.w600, _blue)),
+                      Text('${level.goal} verified returns',
+                          style: _font(14, FontWeight.w600, _blue)),
                     ],
                   ),
                   const SizedBox(height: 7),
