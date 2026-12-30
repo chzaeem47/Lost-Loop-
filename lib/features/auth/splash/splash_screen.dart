@@ -52,7 +52,8 @@ class _SplashState extends State<Splash> with TickerProviderStateMixin {
 
   Future<void> _warmUp() async {
     const preview = bool.fromEnvironment('LOSTLOOP_PREVIEW_ONBOARDING');
-    final first = true;
+    final first = (kDebugMode && preview) ||
+        await OnboardingStatus.shouldShow();
     if (!mounted) return;
     _first = first;
     final images = first

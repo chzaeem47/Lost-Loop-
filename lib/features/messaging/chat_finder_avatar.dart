@@ -90,6 +90,7 @@ class _ChatFinderAvatarState extends State<ChatFinderAvatar> {
           return Align(alignment: Alignment.centerLeft, child: widget.child);
         }
         final level = returnLevel(points);
+
         final title = level < 0 ? 'Verified Returns' : returnLevels[level].name;
         return Semantics(
           button: true, label: '$title, $total confirmed returns',
@@ -102,10 +103,6 @@ class _ChatFinderAvatarState extends State<ChatFinderAvatar> {
                   child: Center(child: IgnorePointer(child: widget.child)))),
               if (level >= 0) Positioned(left: 0, top: 2,
                 child: Image.asset(badgePath(level), width: 19, height: 19)),
-              Positioned(right: 1, bottom: 0, child: SizedBox(
-                height: 13, child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 32),
-                  child: FittedBox(fit: BoxFit.scaleDown,)))),
             ]),
           ),
         );
