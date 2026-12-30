@@ -291,7 +291,10 @@ class _SigninState extends State<Signin> {
                                               ? SizedBox(
                                                   width: 24,
                                                   height: 24,
-                                                  child: CustomLoader(size: 100),
+                                            child: CustomLoader(
+                                              size: 100,
+                                              color: Colors.white,
+                                            ),
                                                 )
                                               : Text(
                                                   "Sign In",

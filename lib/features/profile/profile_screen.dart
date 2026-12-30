@@ -1,3 +1,4 @@
+import 'achievements_screen.dart';
 import 'package:semes_project/shared/loop_touch.dart';
 import 'package:semes_project/shared/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
@@ -433,9 +434,11 @@ class _ProfileState extends State<Profile> {
                         'Achievements',
                         _busy
                             ? null
-                            : () => _notify(
-                                'Achievements are coming soon.',
-                                tone: FeedbackTone.info,
+                            : () => Navigator.push<void>(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const AchievementsScreen(),
+                                ),
                               ),
                         goldIcon: true,
                       ),
