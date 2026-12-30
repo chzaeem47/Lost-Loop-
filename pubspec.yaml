@@ -66,3 +66,9 @@ flutter:
     - assets/images/messages_mailbox.png
     - assets/images/no_listings_empty.png
     - assets/images/search_empty.png
+    - assets/images/achievement_badges.webp
+    - assets/images/chat_privacy.png
+    - assets/images/loop_found.png
+    - assets/images/loop_lost.png
+    - assets/images/nearby_campus.png
+
