@@ -1,3 +1,4 @@
+import 'package:semes_project/features/activity/bookmark.dart';
 import 'package:semes_project/shared/loop_touch.dart';
 import 'dart:ui' show ImageFilter;
 
@@ -297,12 +298,11 @@ class _ListingDetailsState extends State<ListingDetails> {
           Positioned(
             right: 16,
             top: topInset + 9,
-            child: _photoButton(
-              icon: Icons.bookmark_border_rounded,
-              tooltip: 'Saved items',
-              // The supplied project does not have a saved-item service yet.
-              onPressed: () => AppFeedback.info(context, 'Saved Items is not available yet.'),
-            ),
+            child: Bookmark(listing.id, (saved, toggle) => _photoButton(
+              icon: saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              tooltip: saved ? 'Remove saved item' : 'Save item',
+              onPressed: toggle,
+            )),
           ),
           Positioned(
             left: 15,
@@ -732,3 +732,4 @@ class _DetailsRibbonClipper extends CustomClipper<Path> {
   @override
   bool shouldReclip(covariant _DetailsRibbonClipper oldClipper) => false;
 }
+

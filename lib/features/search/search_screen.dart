@@ -1,3 +1,4 @@
+import 'package:semes_project/features/listings/create_listing/listing_draft.dart' show listingCategories;
 import 'package:semes_project/shared/loop_touch.dart';
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -37,17 +38,7 @@ class _SearchScreenState extends State<SearchScreen> {
   static const navy = Color(0xFF10143D);
   static const blue = Color(0xFF143DF4);
   static const muted = Color(0xFF52617D);
-  static const categories = [
-    'Electronics',
-    'Bags',
-    'Wallets',
-    'Keys',
-    'Documents',
-    'Clothing',
-    'Accessories',
-    'Books',
-    'Other',
-  ];
+  static const categories = listingCategories;
 
   static const double _horizontalPadding = 16;
   static const double _filterHeight = 46;
@@ -596,6 +587,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _buildItem(ListingModel item) => ItemCard(
     key: ValueKey(item.id),
+    listingId: item.id,
     title: item.title,
     subtitle: item.description,
     postedAt: item.createdAt,
@@ -776,3 +768,4 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 }
+

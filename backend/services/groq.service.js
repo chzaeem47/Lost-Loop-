@@ -15,7 +15,7 @@ const categories = [
     "Documents",
     "Clothing",
     "Accessories",
-    "Books",
+    "Books", "Phones", "Glasses", "Bottles",
     "Other"
 ];
 

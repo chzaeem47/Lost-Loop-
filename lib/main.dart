@@ -1,3 +1,5 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'services/match_alert.dart';
 import 'package:semes_project/shared/loop_touch.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -32,6 +34,7 @@ Future<void> main() async {
     }
   }
 
+  if (MatchPush.supported) FirebaseMessaging.onBackgroundMessage(handleMatchBackground);
   await GoogleSignIn.instance.initialize();
 
   runApp(const ProviderScope(child: LostLoop()));
@@ -43,3 +46,4 @@ Future<void> main() async {
     MatchPush.start();
   });
 }
+

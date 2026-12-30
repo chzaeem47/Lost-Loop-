@@ -788,7 +788,7 @@ class _ChatInboxState extends State<ChatInbox> {
       appBar: AppbarWidget(
         onProfilePressed: widget.onOpenProfile,
         onNotificationPressed:
-            widget.onOpenNotifications ?? () => _notice('Notifications will be available later.'),
+            widget.onOpenNotifications,
       ),
       body: Stack(
         fit: StackFit.expand,
@@ -1412,3 +1412,4 @@ class _ChatRoomState extends State<ChatRoom> with WidgetsBindingObserver {
     },
   );
 }
+

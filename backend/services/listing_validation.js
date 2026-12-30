@@ -1,6 +1,6 @@
 const categories = [
     "Electronics", "Bags", "Wallets", "Keys", "Documents",
-    "Clothing", "Accessories", "Books", "Other"
+    "Clothing", "Accessories", "Books", "Phones", "Glasses", "Bottles", "Other"
 ];
 const statuses = ["ready", "unclear", "different_items", "sensitive"];
 
@@ -57,3 +57,4 @@ export function validateDraft(data) {
     // Return only expected fields. A model can never set the owner or publish.
     return { status: "ready", title, category, description, itemType, color, features };
 }
+
