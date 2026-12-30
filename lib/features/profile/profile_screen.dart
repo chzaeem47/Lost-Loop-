@@ -1,4 +1,4 @@
-import 'premium_screen.dart';
+import 'weekly_listing_card.dart';
 import 'package:semes_project/features/activity/activity.dart';
 import 'achievements_screen.dart';
 import 'package:semes_project/shared/loop_touch.dart';
@@ -444,15 +444,9 @@ class _ProfileState extends State<Profile> {
                               ),
                         goldIcon: true,
                       ),
-                      _menuRow(
-                        Icons.diamond_outlined,
-                        'Premium',
-                        _busy
-                            ? null
-                            : () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const PremiumScreen())),
-                        goldIcon: true,
-                      ),
                     ]),
+                    const SizedBox(height: 12),
+                    _menuGroup([const WeeklyListingCard()]),
                     const SizedBox(height: 12),
                     _sectionTitle('Activity'),
                     _menuGroup([
