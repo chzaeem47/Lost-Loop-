@@ -175,7 +175,8 @@ class SearchService {
 
     // Category filter.
     if (filters.category != null &&
-        listing.category != filters.category) {
+        listing.category != filters.category &&
+        !_legacyCategory(listing.title, listing.category, filters.category!)) {
       return false;
     }
 
@@ -269,4 +270,18 @@ class _ScoredListing {
     required this.listing,
     required this.score,
   });
+}
+
+
+bool _legacyCategory(String title, String category, String target) {
+  final text = title.toLowerCase();
+  return switch (target) {
+    'Phones' => ['Electronics','Other'].contains(category) &&
+        RegExp(r'\b(smartphones?|phones?|iphones?|mobiles?)\b').hasMatch(text),
+    'Glasses' => ['Accessories','Other'].contains(category) &&
+        RegExp(r'\b(glasses|sunglasses|eyeglasses|spectacles)\b').hasMatch(text),
+    'Bottles' => ['Accessories','Other'].contains(category) &&
+        RegExp(r'\b(bottles?|flasks?)\b').hasMatch(text),
+    _ => false,
+  };
 }

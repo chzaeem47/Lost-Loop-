@@ -1,3 +1,4 @@
+import 'package:semes_project/features/activity/activity.dart';
 import 'achievements_screen.dart';
 import 'package:semes_project/shared/loop_touch.dart';
 import 'package:semes_project/shared/widgets/app_feedback.dart';
@@ -460,23 +461,13 @@ class _ProfileState extends State<Profile> {
                       _menuRow(
                         Icons.bookmark_border_rounded,
                         'Saved Items',
-                        _busy
-                            ? null
-                            : () => _notify(
-                                'Saved Items is not available yet.',
-                                tone: FeedbackTone.info,
-                              ),
+                        _busy ? null : () => openActivity(context, saved: true),
                       ),
-                      _menuRow(
+                      UnreadCount((count) => _menuRow(
                         Icons.notifications_none_rounded,
-                        'Notifications',
-                        _busy
-                            ? null
-                            : () => _notify(
-                                'Notification center is not available yet.',
-                                tone: FeedbackTone.info,
-                              ),
-                      ),
+                        count == 0 ? 'Notifications' : 'Notifications ($count)',
+                        _busy ? null : () => openActivity(context),
+                      )),
                     ]),
                     const SizedBox(height: 12),
                     _sectionTitle('Support'),
@@ -1017,3 +1008,4 @@ class _EditNameDialogState extends State<EditNameDialog> {
     ),
   );
 }
+

@@ -1,5 +1,5 @@
+import 'package:semes_project/features/activity/activity.dart';
 import 'package:semes_project/shared/loop_touch.dart';
-import 'package:semes_project/shared/widgets/app_feedback.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -219,11 +219,7 @@ class AppbarWidget extends StatelessWidget implements PreferredSizeWidget {
                             children: [
                               _SoftCircleButton(
                                 onTap:
-                                    onNotificationPressed ??
-                                    () => AppFeedback.info(
-                                      context,
-                                      'Notification center is not available yet.',
-                                    ),
+                                    onNotificationPressed ?? () => openActivity(context),
                                 tooltip: 'Notifications',
 
                                 child: const CustomPaint(
@@ -232,30 +228,12 @@ class AppbarWidget extends StatelessWidget implements PreferredSizeWidget {
                                 ),
                               ),
 
-                              // Blue notification indicator
                               if (hasNotification)
-                                Positioned(
-                                  top: 0,
-                                  right: 6,
-
-                                  child: Container(
-                                    width: 13,
-                                    height: 13,
-
-                                    decoration: const BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: brandBlue,
-
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Color(0x30143DF4),
-                                          blurRadius: 5,
-                                          spreadRadius: 1,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
+                                Positioned(top: 0, right: 2, child: IgnorePointer(
+                                  child: UnreadCount((n) => n == 0 ? const SizedBox.shrink()
+                                    : Badge.count(count: n, backgroundColor: brandBlue,
+                                        textColor: Colors.white, largeSize: 22)),
+                                )),
                             ],
                           ),
                         ),
@@ -484,3 +462,4 @@ class _ProfileIconPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ProfileIconPainter oldDelegate) => false;
 }
+
