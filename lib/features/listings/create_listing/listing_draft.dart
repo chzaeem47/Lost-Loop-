@@ -1,16 +1,13 @@
 import 'dart:convert';
 
-/// The same nine values allowed by the LostLoop listing rules.
+/// The same twelve values allowed by the LostLoop listing rules.
 const listingCategories = <String>[
-  'Electronics',
   'Bags',
   'Wallets',
   'Keys',
-  'Documents',
-  'Clothing',
-  'Accessories',
   'Books',
-  'Other',
+  'Electronics',
+  'Bottles',
 ];
 
 class DraftIssue implements Exception {
@@ -105,3 +102,4 @@ class ListingDraft {
     );
   }
 }
+

@@ -1,3 +1,5 @@
+import 'package:semes_project/features/listings/create_listing/listing_draft.dart' show listingCategories;
+import 'package:semes_project/features/activity/activity.dart';
 import 'package:semes_project/shared/loop_touch.dart';
 import 'package:semes_project/shared/widgets/app_feedback.dart';
 import 'package:semes_project/features/messaging/chat_screen.dart';
@@ -235,6 +237,7 @@ class _HomeState extends State<Home> {
 
             return ItemCard(
               key: ValueKey(listing.id),
+              listingId: listing.id,
 
               title: listing.title,
 
@@ -326,7 +329,7 @@ class _HomeState extends State<Home> {
                                   },
                                 ),
                                 const SizedBox(height: 4),
-                                const _NearbyItemsButton(),
+                                _NearbyItemsButton(_selectedLocation),
                               ],
                             ),
                           ),
@@ -385,56 +388,16 @@ class _HomeState extends State<Home> {
                           physics: const BouncingScrollPhysics(),
                           child: Row(
                             children: [
-                              SizedBox(
-                                width: cardWidth,
-                                child: ActionCard(
-                                  label: "Bags",
-                                  imageAsset: "assets/images/bag.png",
-                                  onTap: () => openSearch(category: 'Bags'),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              SizedBox(
-                                width: cardWidth,
-                                child: ActionCard(
-                                  label: "Glasses",
-                                  imageAsset: "assets/images/glases.png",
-                                  onTap: () => openSearch(query: 'glasses'),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              SizedBox(
-                                width: cardWidth,
-                                child: ActionCard(
-                                  label: "Bottles",
-                                  imageAsset: "assets/images/bottle.png",
-                                  onTap: () => openSearch(query: 'bottle'),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              SizedBox(
-                                width: cardWidth,
-                                child: ActionCard(
-                                  label: "Keys",
-                                  imageAsset: "assets/images/keys.png",
-                                  onTap: () => openSearch(category: 'Keys'),
-                                ),
-                              ),
-                              const SizedBox(
-                                width: 24,
-                              ), // Extra spacing to push 5th card completely off-screen
-                              SizedBox(
-                                width: cardWidth,
-                                child: ActionCard(
-                                  label: "Phones",
-                                  imageAsset: "assets/images/mobile.png",
-                                  onTap: () => openSearch(query: 'phone'),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              SizedBox(
-                                width: cardWidth,
-                                child: ActionCard(
+                              for (final name in listingCategories) ...[
+                                SizedBox(width: cardWidth, child: ActionCard(
+                                  label: name,
+                                  imageAsset: _images[name],
+                                  icon: _icons[name],
+                                  onTap: () => openSearch(category: name),
+                                )),
+                                const SizedBox(width: 10),
+                              ],
+                              SizedBox(width: cardWidth, child: ActionCard(
                                   label: "More",
                                   icon: Icons.grid_view_rounded,
                                   onTap: () => openSearch(),
@@ -546,7 +509,8 @@ class _HomeState extends State<Home> {
 
 /// UI-only placeholder. Distance-based filtering will be implemented later.
 class _NearbyItemsButton extends StatelessWidget {
-  const _NearbyItemsButton();
+  final SelectedLocation? center;
+  const _NearbyItemsButton(this.center);
 
   @override
   Widget build(BuildContext context) {
@@ -577,7 +541,7 @@ class _NearbyItemsButton extends StatelessWidget {
             enableFeedback: false,
             onTap: LoopTouch.bind(
               Cue.tap,
-              () => AppFeedback.info(context, 'Nearby Items is not available yet.'),
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => NearbyPage(center))),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -612,3 +576,21 @@ class _NearbyItemsButton extends StatelessWidget {
     );
   }
 }
+
+
+const _images = {
+  'Bags': 'assets/images/bag.png',
+  'Bottles': 'assets/images/bottle.png',
+  'Keys': 'assets/images/keys.png',
+  'Wallets': 'assets/images/wallet.png',
+  'Accessories': 'assets/images/accessories.png',
+  'Books': 'assets/images/documents.png',
+  'Electronics': 'assets/images/electronics.png',
+};
+
+const _icons = {
+  'Electronics':Icons.devices_rounded, 'Wallets':Icons.account_balance_wallet_rounded,
+  'Documents':Icons.description_rounded, 'Clothing':Icons.checkroom_rounded,
+  'Accessories':Icons.watch_rounded, 'Books':Icons.menu_book_rounded,
+  'Other':Icons.category_rounded,
+};

@@ -67,10 +67,9 @@ async function saveStrongPair(source, row) {
         tx.create(ref, { ...record, createdAt: a.readTime });
         return "created";
     });
-    if (process.env.LOSTLOOP_MATCH_PUSH === "1" &&
-        ["created","updated","unchanged"].includes(outcome)) {
+    if (["created","updated","unchanged"].includes(outcome)) {
         try {
-            await notifyOwner(db, getMessaging(), id, lost.id, found.id);
+            await notifyOwner(db, process.env.LOSTLOOP_MATCH_PUSH === "1" ? getMessaging() : null, id, lost.id, found.id);
         } catch (error) {
             console.warn("Push check failed", error.code ?? "unknown");
         }
@@ -170,3 +169,4 @@ const stop = db.collection("listings").where("status", "==", "active")
     });
 
 process.once("SIGINT", () => { stop(); process.exit(0); });
+

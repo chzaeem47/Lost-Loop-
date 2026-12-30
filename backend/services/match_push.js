@@ -19,7 +19,7 @@ export function registerDevice(db) {
         if (action === "remove") {
           if (old.data()?.uid === uid) tx.delete(ref);
         } else {
-          tx.set(ref, { uid, token, refreshedAt: old.readTime });
+          tx.set(ref, { uid, token, rich: req.body.rich === true, refreshedAt: old.readTime });
         }
       });
       res.sendStatus(204);
@@ -77,25 +77,49 @@ export async function notifyOwner(db, messaging, pairId, lostId, foundId) {
   const listings = db.collection("listings");
   const lost = listings.doc(lostId), found = listings.doc(foundId);
   const pair = db.collection("listingMatches").doc(pairId);
-  const owner = (await lost.get()).data()?.ownerId;
-  if (!owner) return;
+  // The inbox is independent of permission, device count and delivery retries.
+  const owner = await db.runTransaction(async tx => {
+    const [p,a,b] = await tx.getAll(pair,lost,found);
+    const uid = a.data()?.ownerId, item = b.data();
+    if (!uid || !currentMatch(p.data(),a,b,uid) ||
+        await blocked(tx,db,uid,item.ownerId)) return null;
+    const ref = db.collection("users").doc(uid).collection("matchInbox").doc(pairId);
+    const before = await tx.get(ref);
+    const score = scoreListingPair({...a.data(),id:a.id},{...item,id:b.id});
+    const url = item.imageUrls?.[0];
+    const preview = {
+      title: item.title, location: item.location, meters: score.distanceMeters,
+      photo: typeof url === "string" && url.startsWith("https://res.cloudinary.com/") &&
+          url.length < 1800 ? url : ""
+    };
+    if (!before.exists) tx.create(ref, {...preview, createdAt:a.readTime, read:false});
+    else if (Object.keys(preview).some(k => before.data()[k] !== preview[k]))
+      tx.update(ref, preview);
+    return before.data()?.read ? null : uid;
+  });
+  if (!owner || !messaging) return;
   const devices = await db.collection("matchDevices").where("uid","==",owner).limit(10).get();
   for (const device of devices.docs) {
     const log = pair.collection("pushDeliveries").doc(device.id);
     const claim = randomUUID();
-    const token = await db.runTransaction(async tx => {
+    const delivery = await db.runTransaction(async tx => {
       const [p,a,b,d,s] = await tx.getAll(pair,lost,found,device.ref,log);
       const m = p.data(), x = a.data(), y = b.data(), v = d.data(), state = s.data();
       if (!x || !y || !v || v.uid !== owner || !currentMatch(m,a,b,owner) ||
           state?.sent || state?.next > Date.now() || (state?.attempts ?? 0) >= 4) return null;
       if (await blocked(tx,db,x.ownerId,y.ownerId)) return null;
       tx.set(log,{claim, attempts:(state?.attempts ?? 0)+1, next:Date.now()+300000});
-      return v.token;
+      return {token:v.token, rich:v.rich};
     });
-    if (!token) continue;
+    if (!delivery) continue;
+    const {token,rich} = delivery;
     let invalid = false, sent = false;
     try {
-      await messaging.send({
+      await messaging.send(rich ? {
+        token,
+        data:{kind:"listing_match",matchId:pairId,recipientUid:owner},
+        android:{priority:"high",ttl:3600000}
+      } : {
         token,
         notification:{ title:"LostLoop", body:"A possible match is ready. Open LostLoop to review it." },
         data:{ kind:"listing_match", matchId:pairId },
@@ -115,3 +139,4 @@ export async function notifyOwner(db, messaging, pairId, lostId, foundId) {
     });
   }
 }
+

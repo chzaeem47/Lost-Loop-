@@ -1,5 +1,5 @@
+import 'package:semes_project/features/activity/bookmark.dart';
 import 'package:semes_project/shared/loop_touch.dart';
-import 'package:semes_project/shared/widgets/app_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:semes_project/shared/widgets/custom_app_bar.dart';
@@ -14,10 +14,10 @@ class ItemCard extends StatelessWidget {
   final String imagePath;
   final String? status;
   final bool isLost;
-  final bool isSaved;
+  final String listingId;
   final DateTime? postedAt;
   final VoidCallback? onTap;
-  final VoidCallback? onSaveTap;
+
   final VoidCallback? onMessageTap;
 
   const ItemCard({
@@ -29,10 +29,10 @@ class ItemCard extends StatelessWidget {
     required this.imagePath,
     this.status,
     this.isLost = false,
-    this.isSaved = false,
+    required this.listingId,
     this.postedAt,
     this.onTap,
-    this.onSaveTap,
+
     this.onMessageTap,
   });
 
@@ -184,15 +184,13 @@ class ItemCard extends StatelessWidget {
             Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _GlossyAction(
+                Bookmark(listingId, (saved, toggle) => _GlossyAction(
                   width: _actionWidth,
                   height: _actionHeight,
-                  tooltip: isSaved ? 'Remove saved item' : 'Save item',
-                  saved: isSaved,
-                  onTap:
-                      onSaveTap ??
-                      () => AppFeedback.info(context, 'Saved Items is not available yet.'),
-                ),
+                  tooltip: saved ? 'Remove saved item' : 'Save item',
+                  saved: saved,
+                  onTap: toggle,
+                )),
                 const SizedBox(height: _actionGap),
                 _GlossyAction(
                   width: _actionWidth,
@@ -722,3 +720,4 @@ class _ActionIconPainter extends CustomPainter {
   bool shouldRepaint(covariant _ActionIconPainter oldDelegate) =>
       oldDelegate.message != message || oldDelegate.saved != saved;
 }
+

@@ -6,7 +6,7 @@ export const MATCHING_THRESHOLDS = Object.freeze({ review: 50, strong: 80 });
 
 const CATEGORIES = new Set([
   'electronics', 'bags', 'wallets', 'keys', 'documents', 'clothing',
-  'accessories', 'books', 'other',
+  'accessories', 'books', 'phones', 'glasses', 'bottles', 'other',
 ]);
 
 // Conservative vocabulary. Distinct entries are not interchangeable.
@@ -234,7 +234,16 @@ export function scoreListingPair(left, right) {
   // One shared word is weak even if it is the only feature on both listings.
   components.features = Math.round(MATCHING_WEIGHTS.features *
     dice(x.features, y.features) * Math.min(1, sharedFeatures.length / 2));
-  const cx = normalize(left.category), cy = normalize(right.category);
+  const specific = item => {
+    const c = normalize(item.category), t = normalize(item.title);
+    if (['electronics','other'].includes(c) && /\b(smartphones?|phones?|iphones?|mobiles?)\b/.test(t)) return 'phones';
+    if (['accessories','other'].includes(c)) {
+      if (/\b(glasses|eyeglasses|sunglasses|spectacles)\b/.test(t)) return 'glasses';
+      if (/\b(bottles?|flasks?)\b/.test(t)) return 'bottles';
+    }
+    return c;
+  };
+  const cx = specific(left), cy = specific(right);
   const categoryKnown = c => CATEGORIES.has(c) && c !== 'other';
   const categoryConflict = categoryKnown(cx) && categoryKnown(cy) && cx !== cy;
   if (categoryKnown(cx) && cx === cy) components.category = MATCHING_WEIGHTS.category;
@@ -306,3 +315,4 @@ export function rankCandidates(source, candidates, { limit = 20 } = {}) {
   }
   return [...unique.values()].slice(0, limit);
 }
+

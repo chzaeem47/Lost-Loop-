@@ -146,7 +146,7 @@ class ActionCard extends StatelessWidget {
           // ==================================
           // CATEGORY LABEL
           // ==================================
-          Text(
+          FittedBox(fit: BoxFit.scaleDown, child: Text(
             label,
             maxLines: 1,
             softWrap: false,
@@ -156,7 +156,7 @@ class ActionCard extends StatelessWidget {
               fontSize: 14,
               fontWeight: FontWeight.w600,
             ),
-          ),
+          )),
         ],
       ),
     );
@@ -189,3 +189,4 @@ class ActionCard extends StatelessWidget {
     return Icon(icon ?? Icons.category_rounded, color: Colors.white, size: 40);
   }
 }
+
